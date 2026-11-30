@@ -619,7 +619,8 @@ const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').re
 // ---------- 本機儲存 ----------
 const mem = {};
 const store = {
-    get(k) { try { const v = localStorage.getItem(k); if (v !== null) return JSON.parse(v); } catch (e) {} return k in mem ? mem[k] : null; },
+    // 本次寫入過的值優先 (localStorage 滿時 setItem 失敗，裡面留的是舊值)
+    get(k) { if (k in mem) return mem[k]; try { const v = localStorage.getItem(k); if (v !== null) return JSON.parse(v); } catch (e) {} return null; },
     set(k, v) { mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
     del(k) { delete mem[k]; try { localStorage.removeItem(k); } catch (e) {} }
 };
@@ -837,9 +838,15 @@ const nightIc = sub => NIGHT_SUBS.has(sub) ? '<span class="tk-ic tk-moon">🌙</
 //   家族＝路線名稱開頭到第一段數字 (例 500延區1 → 500；黃20 → 黃20)；主線＝與家族同名者 (沒有就取第一個)
 const famKey = sub => { const m = String(sub).match(/^\D*\d+/); return m ? m[0] : String(sub); };
 const FAM = new Map();
+// 長期停駛的路線 (TDX 仍有路線／班表資料)：不查即時、每日時刻表與公車位置，不併入路線家族 (同號碼有其他路線時)，規劃不採用
+const RETIRED = new Set(['500']);
+const retired = rt => RETIRED.has(rt);
 SUBS.forEach(x => { const k = famKey(x); if (!FAM.has(k)) FAM.set(k, []); FAM.get(k).push(x); });
+FAM.forEach((l, k) => { const keep = l.filter(x => !ROUTES.some(r => r.sub === x && retired(r.route))); if (keep.length && keep.length < l.length) FAM.set(k, keep); });
 FAM.forEach((l, k) => l.sort((a, b) => (a === k ? -1 : b === k ? 1 : 0) || a.localeCompare(b, 'zh-Hant', { numeric: true })));
 const famSubs = sub => FAM.get(famKey(sub)) || [sub];
+// 家族顯示用的號碼：主線長期停駛 (不在家族內) 時仍以主線號碼呈現 (例 500：橘底＋幹線圖示)，點選開家族第一條
+const famHead = sub => { const k = famKey(sub); return k !== sub && SUBS.includes(k) && !famSubs(sub).includes(k) ? k : sub; };
 const famShort = sub => { const k = famKey(sub), t = String(sub).slice(k.length).replace(/公車$/, ''); return t || String(sub); };   // 500延區1 → 延區1、500跳蛙公車 → 跳蛙
 // 兩串站名的最長共同子序列 → [[i, j]…]
 function lcsPairs(a, b) {
@@ -957,21 +964,26 @@ const distAlong = r => { let acc = 0; return r.seq.map((si, k) => { if (k) { con
 const schedGet = route => cacheGet(SCH_PREFIX + route, v => Date.now() - v.at < 7 * 86400000);
 const estGet = route => cacheGet(EST_PREFIX + route, v => Date.now() - v.at < 30 * 86400000 && (!v.exp || todayKey() <= v.exp));
 // 備援：每日營運時刻表 (今日)
-const todayOld = route => cacheGet(TODAY_PREFIX + route, v => v.date === todayKey() && v.ver >= 2);
+const todayOld = route => cacheGet(TODAY_PREFIX + route, v => v.date === todayKey() && v.ver >= 3);
 // 參考班表：TDX 每日營運時刻表只有今日 → 每次取得時依星期存下各方向發車時刻 (只存起站發車，約 1 KB／路線)
 //   未來日路線班表沒有預排班次 (只有班距) 時，用最近一次「服務型態相同」那天的發車時刻當參考 (標「參考」，實際以當日為準)
 const REF_PREFIX = 'txg_dref_v1:', REF_MAX_AGE = 35;
 function refSave(route, v) {
     if (!v || !v.subs) return;
     const R = store.get(REF_PREFIX + route) || { slots: {} }, wd = new Date(v.date + 'T00:00:00').getDay();
-    if (R.slots[wd] && R.slots[wd].date === v.date) return;
-    const subs = {};
+    if (R.slots[wd] && R.slots[wd].date === v.date && R.slots[wd].off) return;
+    // 另存各站相對起站的行駛分鐘 (各班中位數)：未來日沒有站間旅行時間的路線 (例 700) 中途站用它推算
+    const subs = {}, off = {}, med = a => { const b = a.slice().sort((x, y) => x - y), n = b.length; return n ? (n % 2 ? b[n >> 1] : (b[n / 2 - 1] + b[n / 2]) / 2) : null; };
     Object.entries(v.subs).forEach(([sub, ds]) => Object.entries(ds).forEach(([dir, o]) => {
-        const deps = dailyRows(o, null).map(row => row[0]).filter(x => x !== null && x !== undefined && isFinite(x)).sort((a, b) => a - b);
+        const rows = dailyRows(o, null);
+        const deps = rows.map(row => row[0]).filter(x => x !== null && x !== undefined && isFinite(x)).sort((a, b) => a - b);
         if (deps.length) (subs[sub] = subs[sub] || {})[dir] = deps;
+        const ok = rows.filter(row => row[0] !== null && row[0] !== undefined);
+        const o2 = o.stops.map((_, i) => { if (!i) return 0; const m = med(ok.map(row => row[i] !== null && row[i] !== undefined && isFinite(row[i]) ? row[i] - row[0] : null).filter(x => x !== null && x >= 0 && x < 300)); return m === null ? null : Math.round(m * 10) / 10; });
+        if (o2.slice(1).some(x => x !== null)) (off[sub] = off[sub] || {})[dir] = { stops: o.stops, off: o2 };
     }));
     if (!Object.keys(subs).length) return;
-    R.slots[wd] = { date: v.date, subs };
+    R.slots[wd] = { date: v.date, subs, off };
     store.set(REF_PREFIX + route, R);
 }
 // 某日 (ds) 可用的參考：同星期優先，其次班距設定 (路線班表 Frequencys 的服務日) 相同的星期；超過 REF_MAX_AGE 天的不用
@@ -998,7 +1010,10 @@ function loadOnce(key, fn) {
 const schedLoading = route => loading.has('sc:' + route) || loading.has('es:' + route) || loading.has('esapi:' + route) || loading.has('s2:' + route) || loading.has('t:' + route);
 // 路線查詢一律用 $filter RouteName eq (路徑式查詢會連 151、251… 一起回傳)
 const routeEq = rt => ({ '$filter': `RouteName/Zh_tw eq '${rt.replace(/'/g, "''")}'` });
-const etaRoute = (rt, label, force = false) => loadEta('rt:' + rt, 'EstimatedTimeOfArrival/City/Taichung', routeEq(rt), label, force);
+const etaRoute = (rt, label, force = false) => {
+    if (retired(rt)) { const v = { at: Date.now(), rows: [] }; etaCache.set('rt:' + rt, v); return Promise.resolve(v); }
+    return loadEta('rt:' + rt, 'EstimatedTimeOfArrival/City/Taichung', routeEq(rt), label, force);
+};
 // 靜態資料 data/ (tools/mk_static.js 產生)：路線班表＋TDX 站間旅行時間，網頁直接讀，不耗 TDX 流量
 let dataIdx = null;
 const dataIndex = () => dataIdx || (dataIdx = fetch('data/index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null));
@@ -1175,21 +1190,23 @@ function loadDay(route, high = false) {
 }
 // 每日營運時刻表 (備援)
 function loadToday(route, high = false) {
+    if (retired(route)) return Promise.resolve(null);
     if (todayOld(route)) { try { refSave(route, todayOld(route)); } catch (e) {} return Promise.resolve(todayOld(route)); }
     return loadOnce('t:' + route, async () => {
         const f = routeEq(route);
-        const v = { date: todayKey(), ver: 2, subs: {} };
+        const v = { date: todayKey(), ver: 3, subs: {} };
         const put = (sub, dir, kind, stops, trips, known, ids) => { (v.subs[sub] = v.subs[sub] || {})[dir] = known ? { kind, stops, trips, known, ids } : { kind, stops, trips, ids }; };
         const tt = await Api.run('DailyTimeTable/City/Taichung', { ...f, '$select': 'RouteName,SubRouteName,Direction,Timetables' }, { high, label: `${route} 今日時刻表` });
         tt.forEach(r => {
             const sub = (r.SubRouteName && r.SubRouteName.Zh_tw) || r.RouteName.Zh_tw, dir = r.Direction;
-            const trips0 = (r.Timetables || []).filter(t => (t.StopTimes || []).length >= 2);
+            // 每班至少 1 站有時刻 (班距制路線如 700 去程、35 只給起站發車時刻：仍是當日預排班次，中途站由站間旅行時間推算)
+            const trips0 = (r.Timetables || []).filter(t => (t.StopTimes || []).some(s => s.ArrivalTime || s.DepartureTime));
             if (!trips0.length) return;
             const ref = ROUTES.find(x => x.sub === sub && x.dir === dir);
             const stops = ref ? ref.seq.map(si => STOPS[si].name) : trips0[0].StopTimes.map(s => s.StopName.Zh_tw);
             const pos = new Map(); stops.forEach((n, i) => { if (!pos.has(n)) pos.set(n, i); });
             put(sub, dir, 'table', stops, trips0.map(t => { const row = new Array(stops.length).fill(null);
-                t.StopTimes.forEach(s => { const i = pos.get(s.StopName.Zh_tw); if (i !== undefined && s.ArrivalTime) row[i] = hm(s.ArrivalTime); }); return row; }),
+                t.StopTimes.forEach(s => { const i = pos.get(s.StopName.Zh_tw); const tm = s.ArrivalTime || s.DepartureTime; if (i !== undefined && tm) row[i] = hm(tm); }); return row; }),
                 null, trips0.map((t, k) => String(t.TripID != null ? t.TripID : k + 1)));
         });
         if (!Object.keys(v.subs).length) {
@@ -1323,6 +1340,9 @@ function daySched(route, ds) {
     const v = { date: ds, ver: 3, subs: {} };
     const keys = new Set();
     [S, E].forEach(X => X && Object.entries(X.subs).forEach(([sub, ds2]) => Object.keys(ds2).forEach(dir => keys.add(sub + '\u0000' + dir))));
+    // 路線班表只列一個方向 (例 100、200、綠3 只有去程)：每日營運時刻表 (今日) 或參考班表 (未來日) 有的方向也要列
+    const TD = ds === todayKey() ? todayOld(route) : null;
+    [TD, REF].forEach(X => X && X.subs && Object.entries(X.subs).forEach(([sub, ds2]) => Object.keys(ds2).forEach(dir => keys.add(sub + '\u0000' + dir))));
     keys.forEach(key => {
         const [sub, dirS] = key.split('\u0000'), dir = +dirS;
         const R = ROUTES.find(x => x.sub === sub && x.dir === dir);
@@ -1341,6 +1361,9 @@ function daySched(route, ds) {
             const row = stops.map((_, i) => eIdx[i] >= 0 && er[eIdx[i]] !== null && er[eIdx[i]] !== undefined ? er[eIdx[i]] : null);
             return row[0] === null ? null : { base: row[0], off: row.map(x => x === null ? null : x - row[0]) };
         }).filter(Boolean).sort((a, b) => a.base - b.base) : [];
+        // 參考班表的各站行駛分鐘 (之前某天每日營運時刻表的中位數)：沒有站間旅行時間、也沒有 V3 時用
+        const ro = REF && REF.off && REF.off[sub] && REF.off[sub][dir];
+        const refOff = ro ? (ro.stops.join('|') === stops.join('|') ? ro.off : alignStops(stops, ro.stops).map(j => j >= 0 ? ro.off[j] : null)) : null;
         // 都沒有 (站間旅行時間、V3)：中途站不推估 (顯示「本站無預估班表」)，只留起站發車與 TDX 本身給的各站時刻
         let rows, ids, kind, cancel = [], added = null;
         // 今日：與每日營運時刻表比對發車 (±1 分視為同一班)，路線班表有、每日沒有＝取消；每日有、路線班表沒有＝增調
@@ -1380,6 +1403,7 @@ function daySched(route, ds) {
                 row[0] = d.t;
                 let off = null;
                 if (s2sFn) off = s2sFn(d.t);
+                else if (!prof.length && refOff) off = refOff;
                 else if (pair[k] >= 0) off = prof[pair[k]].off;
                 else if (prof.length) {
                     // 沒配到：前後最近兩班的行駛時間依發車時刻內插
@@ -1478,6 +1502,7 @@ const todaySched = route => daySched(route, todayKey());
 // 某路線某方向在某站、某日的時刻 → { times, kind, note, hw } | { pending: true }
 function timesAt(r, pos, dateStr) {
     const name = STOPS[r.seq[pos]].name;
+    if (retired(r.route)) return { times: [], kind: 'none', note: '長期停駛 (目前沒有發車)' };
     const v = daySched(r.route, dateStr);
     if (!v) return { pending: true };
     const wd = new Date(dateStr + 'T00:00:00').getDay(), dayTxt = `週${WD[wd]}${wd === 0 || wd === 6 ? '・週末' : '・平日'}`;
@@ -1561,6 +1586,7 @@ function loadEta(key, path, params, label, force = false) {
 // 多條路線的即時到站合併 1 次查詢 (路線家族)：結果依路線名稱拆回各路線的快取 'rt:路線'
 function etaRouteMany(routes, label, force = false) {
     routes = [...new Set(routes)];
+    if (routes.some(retired)) { routes.filter(retired).forEach(rt => etaRoute(rt)); routes = routes.filter(rt => !retired(rt)); if (!routes.length) return Promise.resolve(); }
     if (routes.length <= 1) return etaRoute(routes[0], label, force);
     const need = routes.filter(rt => { const c = etaCache.get('rt:' + rt); return force || !c || Date.now() - c.at >= FRESH_MS; });
     if (!need.length) return Promise.resolve();
@@ -1910,9 +1936,9 @@ const BASES = {
         attr: '底圖 © <a href="https://maps.nlsc.gov.tw/" target="_blank">內政部國土測繪中心</a>' }
 };
 const DARK_FILTER = 'invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9) saturate(0.6)';
-const baseCfg = Object.assign({ token: MAPBOX_TOKEN, style: 'mapbox/navigation-night-v1', custom: '', src: null, dark: true }, store.get('txg_basemap') || {});
+const baseCfg = Object.assign({ token: MAPBOX_TOKEN, style: 'mapbox/navigation-night-v1', custom: '', src: null, dark: true, gray: false }, store.get('txg_basemap') || {});
 if (!BASES[baseCfg.src]) baseCfg.src = baseCfg.token ? 'mapbox' : 'nlsc';
-const saveBase = () => store.set('txg_basemap', { token: baseCfg.token, style: baseCfg.style, custom: baseCfg.custom, src: baseCfg.src, dark: baseCfg.dark });
+const saveBase = () => store.set('txg_basemap', { token: baseCfg.token, style: baseCfg.style, custom: baseCfg.custom, src: baseCfg.src, dark: baseCfg.dark, gray: baseCfg.gray });
 let baseLayer = null;
 const isLight = () => document.documentElement.dataset.theme === 'glass';
 const LIGHT_STYLE = { 'mapbox/navigation-night-v1': 'mapbox/navigation-day-v1', 'mapbox/dark-v11': 'mapbox/light-v11' };
@@ -1923,10 +1949,10 @@ function mapboxStyleId() {
 }
 function applyBase() {
     if (baseLayer) map.removeLayer(baseLayer);
-    const pane = map.getPane('tilePane');
+    const pane = map.getPane('tilePane'), gray = baseCfg.gray ? ' grayscale(1)' : '';   // 灰階：所有底圖、兩種外觀都可套
     const src = baseCfg.src === 'mapbox' && !baseCfg.token ? 'nlsc' : baseCfg.src;
     if (src === 'mapbox') {
-        pane.style.filter = '';
+        pane.style.filter = gray.trim();
         baseLayer = L.tileLayer(`https://api.mapbox.com/styles/v1/${mapboxStyleId()}/tiles/512/{z}/{x}/{y}@2x?access_token=${encodeURIComponent(baseCfg.token)}`, {
             tileSize: 512, zoomOffset: -1, maxZoom: 20,
             attribution: '© <a href="https://www.mapbox.com/about/maps/" target="_blank">Mapbox</a> ' + OSM_ATTR
@@ -1934,7 +1960,7 @@ function applyBase() {
     } else {
         const B = BASES[src];
         const dk = baseCfg.dark && !isLight();   // 淺色外觀不套深色濾鏡
-        pane.style.filter = dk ? DARK_FILTER : '';
+        pane.style.filter = ((dk ? DARK_FILTER : '') + gray).trim();
         baseLayer = L.tileLayer(B.url, { maxZoom: 20, maxNativeZoom: B.maxZoom, attribution: B.attr + (dk ? ' (深色濾鏡)' : '') });
     }
     baseLayer.on('tileerror', () => {
@@ -1993,6 +2019,7 @@ function openBaseSettings() {
     d.innerHTML = `<button class="bs-x" id="bs-x" type="button" title="關閉" aria-label="關閉">×</button><b>底圖</b>
         ${Object.entries(BASES).map(([k, B]) => `<label class="bs-opt"><input type="radio" name="bs-src" value="${k}" ${k === baseCfg.src ? 'checked' : ''}> ${B.name}</label>`).join('')}
         <label class="bs-opt"><input type="checkbox" id="bs-dark" ${baseCfg.dark ? 'checked' : ''}> 深色濾鏡 (Mapbox 以外)</label>
+        <label class="bs-opt"><input type="checkbox" id="bs-gray" ${baseCfg.gray ? 'checked' : ''}> 灰階</label>
         <div id="bs-mb" style="display:${baseCfg.src === 'mapbox' ? 'block' : 'none'}">
         <div class="row"><input id="bs-token" type="search" placeholder="Mapbox access token (pk.…)" value="${esc(baseCfg.token)}" style="flex:1"></div>
         <div class="row"><select id="bs-style">${Object.entries(MAPBOX_STYLES).map(([k, v]) => `<option value="${k}" ${k === baseCfg.style ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
@@ -2007,6 +2034,7 @@ function openBaseSettings() {
         $('base-note').textContent = e.value === 'mapbox' && !baseCfg.token ? '請貼上 Mapbox token 後按「套用 token」，目前暫用內政部底圖。' : '';
     });
     $('bs-dark').onchange = e => { baseCfg.dark = e.target.checked; saveBase(); applyBase(); };
+    $('bs-gray').onchange = e => { baseCfg.gray = e.target.checked; saveBase(); applyBase(); };
     $('bs-style').onchange = e => { $('bs-custom-row').style.display = e.target.value === 'custom' ? 'flex' : 'none'; };
     $('bs-ok').onclick = () => { baseCfg.token = $('bs-token').value.trim(); baseCfg.style = $('bs-style').value; baseCfg.custom = $('bs-custom').value.trim(); saveBase(); applyBase();
         $('base-note').textContent = baseCfg.token ? '已套用。' : '請貼上 token。'; };
@@ -2251,7 +2279,7 @@ function renderSearch() {
         const keep = panel.scrollTop;
         panel.innerHTML = bar + (showMrt ? `<div class="list-item" data-mrt="1">${mrtBadge()}<div style="min-width:0;flex:1"><div>臺中捷運綠線</div><div class="sub">北屯總站 ↔ 高鐵臺中站 · 18 站</div></div><label class="msel" title="多選"><input type="checkbox" data-mmrt="1"${multiMrt ? ' checked' : ''}></label></div>` : '') +
             grpItems(q) +
-            subs.slice(0, 200).map(s => { const ds = routeDirs(s); return `<div class="list-item" data-sub="${esc(s)}">${badge(s)}${trunkName(s)}<div style="min-width:0;flex:1"><div class="sub">${ds.map(r => '往 ' + esc(destOf(r))).join(' ／ ')}</div>${famSubs(s).length > 1 ? `<div class="fam-list">${famSubs(s).slice(1).map(x => `<span class="fam-t" style="--fc:${colorOf(x)}">${esc(famShort(x))}</span>`).join('')}</div>` : ''}</div><label class="msel" title="多選"><input type="checkbox" data-msub="${esc(s)}"${inMulti(s) ? ' checked' : ''}></label></div>`; }).join('') +
+            subs.slice(0, 200).map(s => { const ds = routeDirs(s), hd = famHead(s); return `<div class="list-item" data-sub="${esc(s)}">${badge(hd)}${trunkName(hd)}<div style="min-width:0;flex:1"><div class="sub">${ds.map(r => '往 ' + esc(destOf(r))).join(' ／ ')}</div>${famSubs(s).length > (hd === s ? 1 : 0) ? `<div class="fam-list">${famSubs(s).slice(hd === s ? 1 : 0).map(x => `<span class="fam-t" style="--fc:${colorOf(x)}">${esc(famShort(x))}</span>`).join('')}</div>` : ''}</div><label class="msel" title="多選"><input type="checkbox" data-msub="${esc(s)}"${inMulti(s) ? ' checked' : ''}></label></div>`; }).join('') +
             (subs.length > 200 ? `<div class="hint">還有 ${subs.length - 200} 條，請輸入更多字</div>` : '');
         if (q === lastQ) panel.scrollTop = keep;
         lastQ = q;
@@ -3350,6 +3378,7 @@ function vehGroup(js) {
 }
 const vehFresh = route => { const c = vehCache.get(route); return c && Date.now() - c.at < FRESH_MS; };
 function loadVehicles(route, force = false) {
+    if (retired(route)) { const v = { at: Date.now(), rows: [] }; vehCache.set(route, v); return Promise.resolve(v); }
     if (!force && vehFresh(route)) return Promise.resolve(vehCache.get(route));
     if (loading.has('v:' + route)) return loading.get('v:' + route);
     return loadOnce('v:' + route, async () => {
@@ -3367,7 +3396,8 @@ const IDS = (window.TXG_IDS && window.TXG_IDS.r) || {};
 const ALL_ROUTE_NAMES = [...new Set(ROUTES.map(r => r.route))];
 const vehCalls = n => n <= 1 ? n : 1;
 function loadVehiclesMany(routes, force = false) {
-    const need = [...new Set(routes)].filter(rt => (force || !vehFresh(rt)) && !loading.has('v:' + rt));
+    [...routes].filter(retired).forEach(rt => loadVehicles(rt));
+    const need = [...new Set(routes)].filter(rt => !retired(rt) && (force || !vehFresh(rt)) && !loading.has('v:' + rt));
     if (need.length <= 1) return Promise.all(need.map(rt => loadVehicles(rt, force)));
     const city = need.length > VEH_BATCH;
     const term = rt => IDS[rt] ? `RouteUID eq '${IDS[rt][0]}'` : routeEq(rt)['$filter'];
@@ -5618,6 +5648,7 @@ function planDeps(R, ri, ds) {
     if (planDepMemo.has(k)) return planDepMemo.get(k);
     const wd = new Date(ds + 'T00:00:00').getDay(), bit = 1 << wd;
     let deps = [];
+    if (R.kind === 'bus' && retired(R.r.route)) { planDepMemo.set(k, deps); return deps; }
     if (R.kind === 'bus') {
         const p = R.plan;
         // 單循環／只有一端發車 (本方向沒有預排發車)：發車＝去程各班抵達端點＋端點間移動 (去程要有站間旅行時間)
