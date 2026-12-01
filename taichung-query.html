@@ -216,6 +216,34 @@
     .leaflet-tooltip { background: #26292d; color: #eee; border-color: #555; }
     .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: #26292d; color: #eee; box-shadow: 0 3px 14px rgba(0,0,0,.6); }
     .leaflet-popup-content a { color: #8ab4f8; }
+    #btn-cctv.on { color: #ff375f; }
+    .cctv-mk { background: none; border: 0; }
+    .cctv-mk svg { display: block; overflow: visible; }
+    .cctv-v { position: relative; width: 100%; aspect-ratio: 346 / 234; overflow: hidden; border-radius: 6px; background: #111; }
+    .cctv-v img, .cctv-v canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .cctv-v canvas { position: absolute; inset: 0; }
+    .cctv-v img[data-snap] { opacity: 0; }
+    .cctv-v.fail::after { content: '暫無影像'; position: absolute; inset: 0; display: grid; place-items: center; color: #888; font-size: 12px; }
+    /* 沒有影像網址時嵌入交通局影像頁：頁寬 1600 讓標題一行，影像約在 (11,39)，四邊多裁 3px 容許字型差異；--s 依框寬縮放 */
+    .cctv-ifw { position: absolute; left: 0; top: 0; width: 346px; height: 234px; transform-origin: 0 0; transform: scale(var(--s, 1)); }
+    .cctv-ifw iframe { position: absolute; left: -14px; top: -42px; width: 1600px; height: 320px; border: 0; pointer-events: none; }
+    .cctv-pop .cctv-v { width: 346px; max-width: 72vw; margin: 6px auto; }
+    .cctv-tabs { display: flex; gap: 4px; margin: 8px 0 4px; }
+    .cctv-tabs button { flex: 1; border: 1px solid var(--line, #444); background: transparent; color: var(--text); border-radius: 10px; padding: 6px; cursor: pointer; font-size: 14px; }
+    .cctv-tabs button.on { background: var(--text); color: var(--bg, #111); font-weight: 600; }
+    .cctv-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+    .cctv-wall.cctv-front { grid-template-columns: 1fr; }
+    .cctv-tile { cursor: pointer; min-width: 0; }
+    .cctv-cap { font-size: 12px; line-height: 1.35; margin-top: 3px; overflow: hidden; }
+    .cctv-cap small { display: block; color: var(--muted, #999); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cctv-cap em { font-style: normal; color: #ff9f0a; font-weight: 600; }
+    .cctv-src { display: inline-block; font-size: 10px; padding: 0 5px; border-radius: 6px; background: var(--c); color: #fff; vertical-align: 1px; }
+    #cctv-full { position: fixed; inset: 0; z-index: 6000; background: #000; color: #eee; display: flex; flex-direction: column; }
+    .cctv-full-bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; padding-top: max(10px, env(safe-area-inset-top)); border-bottom: 1px solid #333; }
+    .cctv-full-bar .bs-x { position: static; margin-left: auto; }
+    .cctv-full-bar select { background: #222; color: #eee; border: 1px solid #444; border-radius: 8px; padding: 3px 6px; }
+    .cctv-full-grid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); align-content: start; gap: 10px; padding: 10px 14px max(14px, env(safe-area-inset-bottom)); }
+    .cctv-full-grid .cctv-cap small { color: #999; }
     .leaflet-container a.leaflet-popup-close-button { color: #aaa; }
     .loc-btn { display: block; width: 34px; height: 34px; line-height: 32px; text-align: center; font-size: 20px; background: #2a2d31 !important; color: #ccc !important; text-decoration: none; cursor: pointer; }
     .loc-btn.on { color: #1a73e8 !important; }
@@ -534,7 +562,7 @@
     .an-t { color: #fff; font-size: 12px; font-weight: 700; border-radius: 6px; padding: 2px 6px; white-space: nowrap; }
     .an-m { min-width: 0; font-size: 14px; }
     .hdr-tools { display: inline-flex; gap: 2px; align-items: center; }   /* 路線圖 · 外觀 (太陽／月亮) · 圖層 */
-    #btn-base, #btn-theme, #btn-map, #btn-anom { background: none; border: 0; font-size: 18px; cursor: pointer; padding: 2px 4px; line-height: 1; color: var(--text); display: inline-flex; text-decoration: none; }
+    #btn-base, #btn-theme, #btn-map, #btn-anom, #btn-cctv { background: none; border: 0; font-size: 18px; cursor: pointer; padding: 2px 4px; line-height: 1; color: var(--text); display: inline-flex; text-decoration: none; }
     @media (max-width: 760px) {
         #app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 36vh 1fr; }
         .qwrap { min-width: 0; flex-basis: 100%; order: 5; }
@@ -583,7 +611,7 @@
         <span class="qwrap kb"><input type="search" id="q" placeholder="輸入路線，例：300、綠線" autocomplete="off" inputmode="numeric"><button id="q-kb" type="button" title="切換鍵盤">ABC 中</button></span>
         <select id="date" title="時刻表日期"></select>
         <span id="api" title="點擊查看 API 用量">--</span>
-        <span class="hdr-tools"><button id="btn-anom" type="button" title="今日發車異常 (早發／誤點／脫班／漏班)" onclick="openAnom()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></button><a id="btn-map" href="taichung.html" title="捷運風格路線圖"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18.5 9 12.5h6l6-6"/><path d="M15 12.5V21" opacity=".55"/><circle cx="9" cy="12.5" r="2.1"/><circle cx="15" cy="12.5" r="2.1"/><circle cx="20.5" cy="6.5" r="1.5"/><circle cx="3.5" cy="18" r="1.5"/></svg></a><button id="btn-theme" type="button" title="外觀：深色 / 淺色 Liquid Glass"></button><button id="btn-base" type="button" title="地圖圖層 (OSM / OSM 大眾運輸 / Mapbox / 內政部)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/><path d="m2 17.5 10 5 10-5" opacity=".55"/></svg></button></span>
+        <span class="hdr-tools"><button id="btn-anom" type="button" title="今日發車異常 (早發／誤點／脫班／漏班)" onclick="openAnom()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></button><button id="btn-cctv" type="button" title="監視器 (點擊進入監視器模式；路線／多選／規劃時標出沿線)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8.2 15 4.5l2.2 7L4.7 15.2Z"/><path d="m17.2 7.6 3.6-1.1 1 3.4-3.6 1.1"/><path d="m8.2 14.2 1 4H4"/><path d="M4 15.8v5"/></svg></button><a id="btn-map" href="taichung.html" title="捷運風格路線圖"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18.5 9 12.5h6l6-6"/><path d="M15 12.5V21" opacity=".55"/><circle cx="9" cy="12.5" r="2.1"/><circle cx="15" cy="12.5" r="2.1"/><circle cx="20.5" cy="6.5" r="1.5"/><circle cx="3.5" cy="18" r="1.5"/></svg></a><button id="btn-theme" type="button" title="外觀：深色 / 淺色 Liquid Glass"></button><button id="btn-base" type="button" title="地圖圖層 (OSM / OSM 大眾運輸 / Mapbox / 內政部)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/><path d="m2 17.5 10 5 10-5" opacity=".55"/></svg></button></span>
     </header>
     <div id="panel"><div class="hint">載入站牌資料中…</div></div>
     <div id="grip" title="拖曳調整面板高度"><span></span></div>
@@ -2054,7 +2082,7 @@ const layerSel = L.layerGroup().addTo(map), layerAll = L.layerGroup().addTo(map)
 // 放大到 15 級以上時顯示可視範圍內的站位，點選即查詢
 function drawNearbyStations() {
     layerAll.clearLayers();
-    if (map.getZoom() < 15 || mode !== 'station') return;
+    if (map.getZoom() < 15 || mode !== 'station' || (view && view.type === 'cctv')) return;
     const b = map.getBounds();
     let n = 0;
     for (const st of STATIONS.values()) {
@@ -2221,6 +2249,7 @@ function setMode(m) {
 function syncTabs() {
     ['station', 'route', 'plan'].forEach(k => $('tab-' + k).classList.toggle('on', mode === k));
     document.body.dataset.mode = mode;
+    cctvSync();
 }
 // 路線模式：框內右側按鈕切換數字 ↔ 一般鍵盤 (先失焦再聚焦，手機才會換鍵盤)
 const kbLabel = () => { $('q-kb').textContent = $('q').inputMode === 'numeric' ? 'ABC 中' : '123'; };
@@ -2948,10 +2977,11 @@ function openRoute(sub, dir, here, back, all = false) {
     etaRouteMany(rts, `${f ? f.key + ' 全部' : r.route} 即時`).then(rest, rest);
     drawRouteMap(r);
     renderRoute();
+    cctvSync();
     if (Track.on && Track.ll) { Track.key = ''; onTrack(...Track.ll); }
 }
 function drawRouteMap(r, fit = true) {
-    layerSel.clearLayers();
+    layerSel.clearLayers(); setTimeout(cctvSync);
     const bg = view && view.type === 'route' && view.back && grpOf(view.back.grp);
     if (bg) drawGroupLine(bg, true);   // 從路廊進入：參考線淡化墊底
     const f = famOn();
@@ -3009,6 +3039,7 @@ function openMulti() {
     loadVehiclesMany([...new Set(multiSelRoutes().map(r => r.route))]).then(drawVehicles).catch(() => {});
     drawMultiMap();
     renderMulti();
+    cctvSync();
     drawMrtTrains();
 }
 // ---------- 路線群組 (data/groups.json，由 tools/mk_groups.js 預先算好)：例「藍線」＝規劃捷運藍線兩側 300 m 內重疊 ≥ 3 km 的子路線 ----------
@@ -3177,6 +3208,7 @@ function renderGroup() {
 }
 const multiLines = new Map();
 function drawMultiMap(fit = true) {
+    setTimeout(cctvSync);   // 多選路線改變時更新沿線監視器
     layerSel.clearLayers(); multiLines.clear();
     const all = [], sets = [];
     const mg = multiGrp && grpOf(multiGrp);
@@ -6795,8 +6827,239 @@ function drawPlan(fit) {
     }
     pin(PL.from, '起', '#34c759'); pin(PL.to, '迄', '#ff3b30');
     setArrows(sets);
+    CCTV.route = p ? sets.flatMap(x => x.lines) : null; cctvSync();
     if (fit && pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.15), { maxZoom: 16 });
 }
+// 監視器 (市區路口＋國道＋省道／快速道路，data/cctv.json 由 tools/mk_cctv.js 產生)
+//   沒有選路線／規劃時按按鈕：進入監視器模式 (純地圖＋監視器、電視牆、前方監視器)
+//   路線 (含家族全部)／多選／規劃結果時按按鈕：只標出沿線 CCTV_NEAR 公尺內的監視器
+//   有方位角的監視器畫扇形視角；影像每 CCTV_REFRESH 毫秒重新載入，避免串流停住
+const CCTV_SRC = { tc: ['市區', '#8e8e93', '臺中市交通局'], nfb: ['國道', '#30d158', '高速公路局'], thb: ['省道', '#0a84ff', '公路局'] };
+const CCTV = { on: !!store.get('txg_cctv'), p: null, data: null, route: null, key: '', mk: new Map(), layer: L.layerGroup().addTo(map),
+    src: new Set(store.get('txg_cctv_src') || Object.keys(CCTV_SRC)), tab: 'wall', cap: 0, wallIds: '', full: null,
+    F: { on: false, watch: null, pos: null, acc: 0, head: null, gpsHead: null, ids: '', t: 0, layer: L.layerGroup().addTo(map), fit: false, onOri: null } };
+const CCTV_NEAR = 100, CCTV_REFRESH = 15000, CCTV_FRONT_M = 5000;
+const cctvLoad = () => CCTV.p || (CCTV.p = fetch('data/cctv.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null).then(j => (CCTV.data = j)));
+const cctvCams = () => CCTV.data ? CCTV.data.cams.filter(c => CCTV.src.has(c[7])) : [];
+const cctvPage = c => c[7] === 'tc' ? CCTV.data.url + encodeURIComponent(c[0]) : c[6];
+function cctvNear(cams, lines, m) {
+    const k = Math.cos(24.15 * Math.PI / 180) * 111320, ky = 110540, segs = [];
+    lines.forEach(L0 => { for (let i = 1; i < L0.length; i++) segs.push([L0[i - 1][1] * k, L0[i - 1][0] * ky, L0[i][1] * k, L0[i][0] * ky]); });
+    const d2 = (x, y, [ax, ay, bx, by]) => { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l)) : 0, ex = ax + t * dx - x, ey = ay + t * dy - y; return ex * ex + ey * ey; };
+    return cams.filter(c => { const x = c[3] * k, y = c[2] * ky; return segs.some(s => d2(x, y, s) <= m * m); });
+}
+const cctvDist = (a, b) => { const k = Math.cos(a[0] * Math.PI / 180) * 111320; return Math.hypot((b[1] - a[1]) * k, (b[0] - a[0]) * 110540); };
+const cctvBear = (a, b) => { const r = Math.PI / 180, y = Math.sin((b[1] - a[1]) * r) * Math.cos(b[0] * r), x = Math.cos(a[0] * r) * Math.sin(b[0] * r) - Math.sin(a[0] * r) * Math.cos(b[0] * r) * Math.cos((b[1] - a[1]) * r); return (Math.atan2(y, x) / r + 360) % 360; };
+const angDiff = (a, b) => ((a - b) % 360 + 540) % 360 - 180;   // a 相對 b，-180..180 (正＝偏右)
+const cctvWedge = (cx, r, az, half) => { const p = d => `${cx + r * Math.sin(d * Math.PI / 180)} ${cx - r * Math.cos(d * Math.PI / 180)}`; return `M${cx} ${cx} L${p(az - half)} A${r} ${r} 0 0 1 ${p(az + half)} Z`; };
+function cctvIcon(c, hot) {
+    const col = hot === 'front' ? '#ff9f0a' : hot ? '#ff375f' : CCTV_SRC[c[7]][1], az = c[5], big = !!hot;
+    const cone = az === null ? '' : `<path d="${cctvWedge(22, 20, az, 28)}" fill="${col}" fill-opacity="${big ? .45 : .3}" stroke="${col}" stroke-width="1"/>`;
+    return L.divIcon({ className: 'cctv-mk', iconSize: [44, 44], iconAnchor: [22, 22], popupAnchor: [0, -8],
+        html: `<svg width="44" height="44" viewBox="0 0 44 44">${cone}<circle cx="22" cy="22" r="${big ? 8 : 6.5}" fill="${col}" stroke="#fff" stroke-width="1.6"/><path d="M18.2 20.6h5.4v3.4h-5.4z M23.6 21.4l2.4-1.2v4.2l-2.4-1.2" fill="#fff"/></svg>` });
+}
+// 影像：國道 MJPEG 串流、省道快照 (彈窗用串流)、市區有串流網址用 <img>，否則內嵌交通局影像頁並裁到只剩影像
+function cctvMedia(c, live) {
+    const u = c[7] === 'thb' && !live && c[8] ? c[8] : c[6];
+    const snap = !live && !(c[7] === 'thb' && c[8]);   // 電視牆的串流只取一張畫面就斷線 (瀏覽器同一主機只有約 6 條連線)
+    const inner = u ? `<img data-u="${esc(u)}"${snap ? ' data-snap="1"' : ` src="${esc(u)}"`} alt="" referrerpolicy="no-referrer">`
+        : `<div class="cctv-ifw"><iframe data-u="${esc(cctvPage(c))}" src="${esc(cctvPage(c))}" scrolling="no" tabindex="-1" referrerpolicy="no-referrer" title="即時影像"></iframe></div>`;
+    return `<div class="cctv-v">${inner}</div>`;
+}
+const cctvRO = typeof ResizeObserver === 'function' ? new ResizeObserver(es => es.forEach(e => e.target.style.setProperty('--s', e.contentRect.width / 346))) : null;
+// 串流取一張畫面：第一張影格解碼 (naturalWidth > 0) 後再等 1.5 秒 (國道第一張常是「影像載入中」)，畫到 canvas 後移除 src 中斷串流；最多等 10 秒
+function cctvSnap(img) {
+    const u = img.dataset.u; clearInterval(img._iv);
+    img.src = u + (u.includes('?') ? '&' : '?') + '_t=' + Date.now();
+    let n = 0, ok = 0;
+    img._iv = setInterval(() => {
+        if (img.naturalWidth > 0 && ++ok >= 4) {
+            let cv = img.parentNode.querySelector('canvas');
+            if (!cv) { cv = document.createElement('canvas'); img.parentNode.appendChild(cv); }
+            cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+            try { cv.getContext('2d').drawImage(img, 0, 0); } catch (e) {}
+            clearInterval(img._iv); img.removeAttribute('src'); img.parentNode.classList.remove('fail');
+        } else if (++n > 20 || !img.isConnected) { clearInterval(img._iv); const v = img.parentNode; if (ok) { const cv = v.querySelector('canvas') || v.appendChild(document.createElement('canvas')); cv.width = img.naturalWidth; cv.height = img.naturalHeight; try { cv.getContext('2d').drawImage(img, 0, 0); } catch (e) {} } else if (!v.querySelector('canvas')) v.classList.add('fail'); img.removeAttribute('src'); }
+    }, 500);
+}
+const cctvBind = root => { if (!root) return; root.querySelectorAll('.cctv-v').forEach(v => { if (cctvRO && v.querySelector('.cctv-ifw')) cctvRO.observe(v); }); root.querySelectorAll('.cctv-v img[data-snap]').forEach(cctvSnap); };
+function cctvReload(root) {
+    if (!root) return;
+    const t = Date.now();
+    root.querySelectorAll('.cctv-v img[data-u]').forEach(i => { if (i.dataset.snap) return cctvSnap(i); const u = i.dataset.u; i.src = u + (u.includes('?') ? '&' : '?') + '_t=' + t; });
+    root.querySelectorAll('.cctv-v iframe[data-u]').forEach(f => { f.src = f.dataset.u; });
+}
+setInterval(() => {   // 每 15 秒重新載入畫面上的影像 (彈窗、面板電視牆、前方、全螢幕電視牆)
+    if (document.hidden) return;
+    document.querySelectorAll('.cctv-pop').forEach(cctvReload);
+    if (view && view.type === 'cctv') cctvReload(panel);
+    if (CCTV.full) cctvReload(CCTV.full);
+}, CCTV_REFRESH);
+const cctvPopHtml = c => `<div class="cctv-pop"><b>📹 ${esc(c[1])}</b>${c[4] || c[5] !== null ? `<div class="muted">${esc(c[4])}${c[5] !== null ? `${c[4] ? ' · ' : ''}朝 ${Math.round(c[5])}°` : ''}</div>` : ''}${cctvMedia(c, true)}<a href="${esc(cctvPage(c))}" target="_blank" rel="noopener">另開視窗</a> <span class="muted">· ${CCTV_SRC[c[7]][2]} · 每 15 秒更新</span></div>`;
+// 目前要篩選的沿線線形：規劃結果 > 路線頁 > 多選；都沒有回傳 null (顯示全部)
+function cctvLines() {
+    if (mode === 'plan') return CCTV.route && CCTV.route.length ? CCTV.route : null;
+    if (!view || mode !== 'route') return null;
+    const line = r => { const sh = shapeOf(r); return sh && sh.length ? sh.reduce((a, b) => b.length > a.length ? b : a, sh[0]) : r.seq.map(si => [STOPS[si].lat, STOPS[si].lng]); };
+    let rs = [];
+    if (view.type === 'route') { const f = famOn(); rs = f ? f.ms : [ROUTES.find(x => x.sub === view.sub && x.dir === view.dir)]; }
+    else if (view.type === 'multi') rs = multiRoutes();
+    rs = rs.filter(Boolean);
+    return rs.length ? rs.map(line) : null;
+}
+const cctvMode = () => !!(view && view.type === 'cctv');
+function cctvSync() {
+    try { CCTV; } catch (e) { return; }   // syncTabs 可能在宣告前呼叫
+    const b = $('btn-cctv'), on = CCTV.on || cctvMode();
+    if (b) b.classList.toggle('on', on);
+    if (!cctvMode() && CCTV.F.on) cctvFrontStop();
+    if (!on) { if (b) b.title = '監視器 (點擊進入監視器模式；路線／多選／規劃時標出沿線)'; CCTV.layer.clearLayers(); CCTV.mk.clear(); CCTV.key = ''; return; }
+    if (!CCTV.data) { cctvLoad().then(j => { if (j) { cctvSync(); if (cctvMode()) renderCctv(); } }); return; }
+    const plan = cctvMode() ? null : cctvLines();
+    const front = new Set(CCTV.F.on ? CCTV.F.ids.split(',') : []);
+    const key = [...CCTV.src].join() + '|' + CCTV.F.ids + '|' + (plan ? 'p' + plan.length + ':' + plan.map(l => l.length + ',' + l[0]).join('|') : 'all');
+    if (key === CCTV.key) return;
+    CCTV.key = key; CCTV.layer.clearLayers(); CCTV.mk.clear();
+    const all = cctvCams(), cams = plan ? cctvNear(all, plan, CCTV_NEAR) : all;
+    cams.forEach(c => {
+        const hot = front.has(c[0]) ? 'front' : !!plan;
+        const m = L.marker([c[2], c[3]], { icon: cctvIcon(c, hot), zIndexOffset: hot ? 2800 : 0, title: c[1] })
+            .bindTooltip(`📹 ${esc(c[1])}${c[4] ? `<br><span class="muted">${esc(c[4])}</span>` : ''}`)
+            .bindPopup(() => cctvPopHtml(c), { maxWidth: 400 }).addTo(CCTV.layer);
+        CCTV.mk.set(c[0], m);
+    });
+    if (b) b.title = cctvMode() ? `監視器模式：${cams.length} 支 (點擊離開)` : plan ? `監視器：沿線 ${cams.length} 支 (點擊關閉)` : `監視器：全部 ${cams.length} 支 (點擊關閉)`;
+}
+map.on('popupopen', e => { const el = e.popup.getElement(); if (el && el.querySelector('.cctv-pop')) cctvBind(el); });
+map.on('moveend', () => { cctvSync(); if (cctvMode() && CCTV.tab === 'wall') cctvWall(); });   // 部分分頁切換沒有經過 syncTabs
+const cctvFocus = id => { const m = CCTV.mk.get(id); if (!m) return; map.setView(m.getLatLng(), Math.max(map.getZoom(), 16)); setTimeout(() => m.openPopup(), 300); };
+const cctvTile = (c, extra = '') => `<div class="cctv-tile" data-id="${esc(c[0])}">${cctvMedia(c, false)}<div class="cctv-cap"><span class="cctv-src" style="--c:${CCTV_SRC[c[7]][1]}">${CCTV_SRC[c[7]][0]}</span> ${esc(c[1])}${extra}${c[4] ? `<small>${esc(c[4])}</small>` : ''}</div></div>`;
+const cctvTileBind = root => { root.querySelectorAll('.cctv-tile').forEach(t => t.onclick = () => { if (CCTV.full) cctvFullClose(); cctvFocus(t.dataset.id); }); cctvBind(root); };
+// 電視牆：地圖範圍內離中心最近的 n 支
+function cctvInView(n) {
+    const b = map.getBounds(), ctr = map.getCenter(), o = [ctr.lat, ctr.lng];
+    return cctvCams().filter(c => b.contains([c[2], c[3]])).map(c => [cctvDist(o, [c[2], c[3]]), c]).sort((a, b) => a[0] - b[0]).slice(0, n).map(x => x[1]);
+}
+const cctvCap = () => CCTV.cap || (matchMedia('(max-width: 760px)').matches ? 4 : 8);
+function cctvWall(force) {
+    const box = $('cctv-wall'); if (!box) return;
+    const cams = cctvInView(cctvCap()), ids = cams.map(c => c[0]).join();
+    if (!force && ids === CCTV.wallIds) return;   // 同一批不重畫 (避免串流重新連線)
+    CCTV.wallIds = ids;
+    box.innerHTML = cams.length ? cams.map(c => cctvTile(c)).join('') : '<div class="hint">地圖範圍內沒有監視器，請移動或縮小地圖。</div>';
+    cctvTileBind(box);
+    const more = $('cctv-more'); if (more) more.style.display = cams.length >= cctvCap() ? '' : 'none';
+}
+function openCctv() {
+    view = { type: 'cctv' };
+    MrtTrain.clear(); layerVeh.clearLayers(); vehDrawn = ''; clearBikes(); open.clear(); layerSel.clearLayers(); layerAll.clearLayers(); setArrows([]);
+    CCTV.cap = 0; CCTV.wallIds = ''; CCTV.key = '';
+    renderCctv(); cctvSync();
+}
+function closeCctv() {
+    cctvFrontStop(); cctvFullClose();
+    CCTV.on = false; store.set('txg_cctv', false);
+    view = null; CCTV.key = ''; renderSearch(); cctvSync(); drawNearbyStations();
+}
+function renderCctv() {
+    if (!cctvMode()) return;
+    const d = CCTV.data, cnt = k => d ? d.cams.filter(c => c[7] === k).length : 0;
+    panel.innerHTML = `<h2>📹 監視器 <small class="muted">${d ? Object.keys(CCTV_SRC).map(k => `${CCTV_SRC[k][0]} ${cnt(k)}`).join(' · ') : '載入中…'}</small></h2>
+        <div class="an-sum">${Object.entries(CCTV_SRC).map(([k, S]) => `<button class="an-chip${CCTV.src.has(k) ? ' on' : ''}" data-src="${k}" style="--c:${S[1]}">${S[0]}</button>`).join('')}</div>
+        <div class="cctv-tabs"><button data-tab="wall" class="${CCTV.tab === 'wall' ? 'on' : ''}">電視牆</button><button data-tab="front" class="${CCTV.tab === 'front' ? 'on' : ''}">前方監視器</button></div>
+        ${CCTV.tab === 'wall' ? `<div class="row" style="margin:6px 0;gap:6px;flex-wrap:wrap"><button class="btn" id="cctv-full-btn">⛶ 全螢幕電視牆</button><span class="muted small">地圖範圍內離中心最近的監視器，每 15 秒更新</span></div>
+            <div class="cctv-wall" id="cctv-wall"></div><div class="row" style="margin-top:6px"><button class="btn" id="cctv-more">顯示更多</button></div>`
+        : `<div class="row" style="margin:6px 0;gap:6px;flex-wrap:wrap"><button class="btn" id="cctv-front-btn">${CCTV.F.on ? '停止' : '📍 開始偵測'}</button><span class="muted small" id="cctv-front-st">${CCTV.F.on ? '定位中…' : '用定位與羅盤方向找出前方最近兩支監視器'}</span></div>
+            <div class="cctv-wall cctv-front" id="cctv-front"></div>`}
+        <div class="hint">資料：${d ? Object.values(d.src).join('、') : ''}。點影像跳到地圖位置；扇形＝攝影機朝向 (國道依相鄰監視器推算、省道依道路方向，市區無資料)。</div>
+        <div class="row" style="margin-top:6px"><button class="btn" id="cctv-exit">離開監視器模式</button></div>`;
+    panel.querySelectorAll('[data-src]').forEach(b => b.onclick = () => {
+        const k = b.dataset.src; if (CCTV.src.has(k)) { if (CCTV.src.size > 1) CCTV.src.delete(k); } else CCTV.src.add(k);
+        store.set('txg_cctv_src', [...CCTV.src]); CCTV.wallIds = ''; CCTV.F.ids = '#'; renderCctv(); cctvSync();
+    });
+    panel.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { if (CCTV.tab === b.dataset.tab) return; CCTV.tab = b.dataset.tab; if (CCTV.tab !== 'front') cctvFrontStop(); CCTV.wallIds = ''; renderCctv(); });
+    $('cctv-exit').onclick = closeCctv;
+    if (CCTV.tab === 'wall') {
+        $('cctv-full-btn').onclick = cctvFullOpen;
+        $('cctv-more').onclick = () => { CCTV.cap = cctvCap() + (matchMedia('(max-width: 760px)').matches ? 4 : 8); cctvWall(true); };
+        cctvWall(true);
+    } else {
+        $('cctv-front-btn').onclick = () => CCTV.F.on ? (cctvFrontStop(), renderCctv()) : cctvFrontStart();
+        CCTV.F.ids = '#'; cctvFrontUpd(true);
+    }
+}
+// 全螢幕電視牆 (手機直式一欄、電腦多欄)
+function cctvFullOpen() {
+    cctvFullClose();
+    const d = document.createElement('div'); d.id = 'cctv-full'; CCTV.full = d;
+    const n = +(store.get('txg_cctv_full_n') || 12);
+    d.innerHTML = `<div class="cctv-full-bar"><b>📹 電視牆</b><span class="muted small">地圖範圍內 · 每 15 秒更新</span><select id="cctv-full-n">${[6, 12, 20, 30].map(k => `<option value="${k}" ${k === n ? 'selected' : ''}>${k} 支</option>`).join('')}</select><button class="bs-x" id="cctv-full-x" type="button" aria-label="關閉">×</button></div><div class="cctv-full-grid" id="cctv-full-grid"></div>`;
+    document.body.appendChild(d);
+    const fill = () => { const g = $('cctv-full-grid'), cams = cctvInView(+$('cctv-full-n').value); g.innerHTML = cams.length ? cams.map(c => cctvTile(c)).join('') : '<div class="hint">地圖範圍內沒有監視器。</div>'; cctvTileBind(g); };
+    $('cctv-full-n').onchange = e => { store.set('txg_cctv_full_n', +e.target.value); fill(); };
+    $('cctv-full-x').onclick = cctvFullClose;
+    fill();
+}
+function cctvFullClose() { if (CCTV.full) { CCTV.full.remove(); CCTV.full = null; } }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && CCTV.full) cctvFullClose(); });
+// 前方監視器：定位＋羅盤 (沒有羅盤時用移動方向)；方向 ±40° 內、5 km 內最近兩支，有方位角的監視器還要與行進方向相近 (同側車道)
+async function cctvFrontStart() {
+    const F = CCTV.F;
+    if (!navigator.geolocation) { const s = $('cctv-front-st'); if (s) s.textContent = '此裝置不支援定位'; return; }
+    try { if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') await DeviceOrientationEvent.requestPermission(); } catch (e) {}
+    F.on = true; F.fit = true; F.head = null; F.gpsHead = null; F.ids = '#';
+    F.onOri = e => {
+        let h = typeof e.webkitCompassHeading === 'number' ? e.webkitCompassHeading : e.absolute && e.alpha !== null ? (360 - e.alpha) % 360 : null;
+        if (h === null) return;
+        h = (h + ((screen.orientation && screen.orientation.angle) || 0) + 360) % 360;
+        F.head = h; cctvFrontUpd();
+    };
+    addEventListener('deviceorientationabsolute', F.onOri); addEventListener('deviceorientation', F.onOri);
+    F.watch = navigator.geolocation.watchPosition(p => {
+        F.pos = [p.coords.latitude, p.coords.longitude]; F.acc = p.coords.accuracy;
+        if (p.coords.heading !== null && !isNaN(p.coords.heading) && (p.coords.speed || 0) > 1.5) F.gpsHead = p.coords.heading;
+        cctvFrontUpd();
+    }, err => { const s = $('cctv-front-st'); if (s) s.textContent = '無法定位：' + (err.message || err.code); }, { enableHighAccuracy: true, maximumAge: 3000 });
+    renderCctv();
+}
+function cctvFrontStop() {
+    const F = CCTV.F; if (!F.on) return;
+    F.on = false; if (F.watch !== null) navigator.geolocation.clearWatch(F.watch); F.watch = null;
+    if (F.onOri) { removeEventListener('deviceorientationabsolute', F.onOri); removeEventListener('deviceorientation', F.onOri); F.onOri = null; }
+    F.layer.clearLayers(); F.ids = ''; CCTV.key = ''; cctvSync();
+}
+function cctvFrontPick() {
+    const F = CCTV.F, h = F.head !== null ? F.head : F.gpsHead;
+    const c0 = cctvCams().map(c => ({ c, d: cctvDist(F.pos, [c[2], c[3]]), b: cctvBear(F.pos, [c[2], c[3]]) })).filter(x => x.d <= CCTV_FRONT_M);
+    const sel = h === null ? c0 : c0.filter(x => Math.abs(angDiff(x.b, h)) <= 40 && (x.c[5] === null || Math.abs(angDiff(x.c[5], h)) <= 70));
+    return { h, list: sel.sort((a, b) => a.d - b.d).slice(0, 2) };
+}
+function cctvFrontUpd(force) {
+    const F = CCTV.F, box = $('cctv-front'), st = $('cctv-front-st');
+    if (!F.on || !F.pos) { if (box && force) box.innerHTML = ''; return; }
+    const now = Date.now(); if (!force && now - F.t < 800) return; F.t = now;
+    const { h, list } = cctvFrontPick(), ids = list.map(x => x.c[0]).join();
+    // 地圖：目前位置＋朝向扇形、到前方監視器的虛線
+    F.layer.clearLayers();
+    L.marker(F.pos, { interactive: false, zIndexOffset: 3500, icon: L.divIcon({ className: 'cctv-mk', iconSize: [60, 60], iconAnchor: [30, 30],
+        html: `<svg width="60" height="60" viewBox="0 0 60 60">${h !== null ? `<path d="${cctvWedge(30, 28, h, 40)}" fill="#0a84ff" fill-opacity=".25" stroke="#0a84ff" stroke-width="1"/>` : ''}<circle cx="30" cy="30" r="7" fill="#0a84ff" stroke="#fff" stroke-width="2.5"/></svg>` }) }).addTo(F.layer);
+    list.forEach(x => L.polyline([F.pos, [x.c[2], x.c[3]]], { color: '#ff9f0a', weight: 2, dashArray: '4 6', interactive: false }).addTo(F.layer));
+    if (F.fit) { F.fit = false; map.setView(F.pos, Math.max(map.getZoom(), 15)); }
+    if (st) st.textContent = `${h === null ? '沒有羅盤方向 (移動後依行進方向判定)，先顯示最近兩支' : `朝 ${Math.round(h)}°${F.head === null ? ' (依行進方向)' : ''}`} · 定位誤差 ±${Math.round(F.acc)} m`;
+    if (ids !== F.ids) {
+        F.ids = ids; CCTV.key = ''; cctvSync();
+        if (box) { box.innerHTML = list.length ? list.map(x => cctvTile(x.c, `<em class="cctv-dist" data-id="${esc(x.c[0])}"></em>`)).join('') : `<div class="hint">前方 ${CCTV_FRONT_M / 1000} km 內沒有監視器。</div>`; cctvTileBind(box); }
+    }
+    list.forEach(x => { const e = box && box.querySelector(`.cctv-dist[data-id="${CSS.escape(x.c[0])}"]`); if (!e) return;
+        const r = h === null ? null : Math.round(angDiff(x.b, h));
+        e.textContent = ` · ${x.d < 1000 ? Math.round(x.d / 10) * 10 + ' m' : (x.d / 1000).toFixed(1) + ' km'}${r === null ? '' : Math.abs(r) < 8 ? ' 正前方' : r > 0 ? ` 偏右 ${r}°` : ` 偏左 ${-r}°`}`; });
+}
+$('btn-cctv').onclick = () => {
+    if (cctvMode()) { closeCctv(); return; }
+    if (cctvLines()) { CCTV.on = !CCTV.on; store.set('txg_cctv', CCTV.on); CCTV.key = ''; if (!CCTV.on) { CCTV.layer.clearLayers(); CCTV.mk.clear(); } cctvSync(); return; }
+    CCTV.on = true; store.set('txg_cctv', true);
+    (CCTV.data ? Promise.resolve() : cctvLoad()).then(openCctv);
+};
 // 規劃結果 → 跟隨班次導航
 // rm：規劃車程 (分)，導航沒有即時下車預估時用來推估下車時刻
 const planNavLegs = rides => rides.map(l => ({ ...(l.R.kind === 'mrt' ? { k: 'mrt', dirKey: l.R.dirKey, b: M.stations[l.b - planGraph().nS].name, a: M.stations[l.a - planGraph().nS].name }
