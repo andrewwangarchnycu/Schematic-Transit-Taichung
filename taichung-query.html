@@ -217,6 +217,25 @@
     .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: #26292d; color: #eee; box-shadow: 0 3px 14px rgba(0,0,0,.6); }
     .leaflet-popup-content a { color: #8ab4f8; }
     #btn-cctv.on { color: #ff375f; }
+    .wx-box { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; clear: both; }
+    .wx-card { background: var(--glass); color: var(--text); backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6); border: 1px solid var(--glass-edge); box-shadow: 0 4px 16px rgba(0,0,0,.25); border-radius: 12px; padding: 5px 9px; font-size: 14px; line-height: 1.2; cursor: pointer; display: flex; align-items: center; gap: 5px; white-space: nowrap; user-select: none; }
+    .wx-card .wx-ic { font-size: 17px; } .wx-card .wx-t { font-weight: 600; font-size: 15px; }
+    .wx-aqi { font-size: 12px; font-weight: 600; } .wx-aqi i, .wx-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 2px; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+    .wx-alert { font-size: 12px; font-weight: 600; color: #fff; border: 0; }
+    .wx-alert.red { background: rgba(255,59,48,.92); } .wx-alert.orange { background: rgba(255,149,0,.92); }
+    .wx-more { background: rgba(255,255,255,.3); border-radius: 8px; padding: 0 5px; font-size: 11px; }
+    .wx-pop { background: var(--pop); color: var(--text); backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6); border: 1px solid var(--glass-edge); box-shadow: var(--shadow); border-radius: 14px; padding: 10px 12px; width: 270px; max-width: calc(100vw - 90px); font-size: 13px; line-height: 1.45; max-height: 60vh; overflow-y: auto; }
+    .wx-pop-h { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; } .wx-pop-h .bs-x { position: static; margin-left: auto; }
+    .wx-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+    .wx-fc { display: flex; gap: 2px; margin: 8px 0 2px; } .wx-fc > div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; font-size: 12px; }
+    .wx-pop-p { font-size: 10px; color: var(--live); min-height: 12px; }
+    .wx-al { border-left: 3px solid #ff9500; padding: 3px 0 3px 8px; margin-bottom: 6px; } .wx-al.red { border-color: #ff3b30; }
+    .wx-al-t { font-size: 12px; margin-top: 2px; max-height: 7.5em; overflow-y: auto; }
+    .iot-cv { position: absolute; left: 0; top: 0; pointer-events: none; }
+    .iot-legend { background: var(--panel, rgba(30,32,36,.88)); color: var(--text, #eee); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-radius: 12px; padding: 7px 10px; font-size: 11px; line-height: 1.4; box-shadow: 0 2px 10px rgba(0,0,0,.3); max-width: 300px; }
+    .iot-bar { display: flex; margin: 4px 0 3px; border-radius: 6px; overflow: hidden; }
+    .iot-bar span { flex: 1; text-align: center; padding: 1px 3px; color: #111; font-size: 10px; white-space: nowrap; }
+    .bs-iot { display: flex; flex-wrap: wrap; gap: 0 10px; }
     .cctv-mk { background: none; border: 0; }
     .cctv-mk svg { display: block; overflow: visible; }
     .cctv-v { position: relative; width: 100%; aspect-ratio: 346 / 234; overflow: hidden; border-radius: 6px; background: #111; }
@@ -2009,6 +2028,99 @@ function applyBase() {
     baseLayer.addTo(map);
 }
 applyBase();
+// 空品微型感測器熱力圖 (臺中市環保局「臺中市空氣品質微型感測資料」，政府資料開放授權第1版)
+//   全市約 1,100 支，每 10 分鐘更新；免金鑰、可跨網域直接讀 (約 250 KB)
+//   以感測器數值內插 (反距離加權) 畫連續色面，只畫螢幕範圍；離最近感測器超過 IOT_R 公尺淡出不畫
+//   濕度多數感測器飽和 (100%) 或 0，僅供參考；溫度剔除 -273 等錯誤值
+const IOT_URL = 'https://newdatacenter.taichung.gov.tw/api/v1/no-auth/resource.download?rid=5a16b622-95ca-4e80-9d9f-e62a42962f4e';
+const IOT_R = 1500, IOT_CELL = 6, IOT_TTL = 10 * 60 * 1000;
+const IOT_KIND = {
+    pm25: { name: 'PM2.5', key: 'PM2.5', unit: 'μg/m³', ok: v => v >= 0 && v < 500,
+        stops: [[0, '#00e400'], [15.4, '#00e400'], [15.5, '#ffff00'], [35.4, '#ffff00'], [35.5, '#ff7e00'], [54.4, '#ff7e00'], [54.5, '#ff0000'], [150.4, '#ff0000'], [150.5, '#8f3f97'], [250, '#7e0023']],
+        legend: [[0, '良好'], [15.5, '普通'], [35.5, '敏感族群'], [54.5, '不健康'], [150.5, '非常不健康']] },
+    temp: { name: '溫度', key: 'Temp', unit: '°C', ok: v => v > -20 && v < 50,
+        stops: [[10, '#3b4cc0'], [16, '#4f8fe0'], [20, '#5fc3e8'], [24, '#9de07a'], [27, '#f6e05a'], [30, '#f59b42'], [33, '#e8462f'], [36, '#9e0a2a']],
+        legend: [[16, '16°'], [20, '20°'], [24, '24°'], [27, '27°'], [30, '30°'], [33, '33°']] },
+    hum: { name: '濕度', key: 'Hum', unit: '%', ok: v => v > 0 && v < 100,
+        stops: [[30, '#f7e9c6'], [50, '#bfe3d0'], [70, '#6cb7e0'], [85, '#2f6fc0'], [99, '#173e8c']],
+        legend: [[30, '30%'], [50, '50%'], [70, '70%'], [85, '85%']] }
+};
+const Iot = { kind: store.get('txg_iot') || '', data: null, at: 0, p: null, err: '', cv: null, legend: null, dots: L.layerGroup(), timer: null };
+map.createPane('iotPane', map.getPane('tilePane').parentNode); map.getPane('iotPane').style.zIndex = 250;   // 與底圖同一層 (旋轉外掛的 rotatePane)，疊在圖磚上、路線下 map.getPane('iotPane').style.pointerEvents = 'none';
+const iotHex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+function iotColor(stops, v) {
+    if (v <= stops[0][0]) return iotHex(stops[0][1]);
+    for (let i = 1; i < stops.length; i++) if (v <= stops[i][0]) {
+        const [a, ca] = stops[i - 1], [b, cb] = stops[i], t = (v - a) / (b - a || 1), A = iotHex(ca), B = iotHex(cb);
+        return A.map((x, k) => Math.round(x + (B[k] - x) * t));
+    }
+    return iotHex(stops[stops.length - 1][1]);
+}
+function iotLoad(force) {
+    if (!force && Iot.data && Date.now() - Iot.at < IOT_TTL) return Promise.resolve(Iot.data);
+    return Iot.p || (Iot.p = fetch(IOT_URL, { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))).then(a => {
+        Iot.data = (Array.isArray(a) ? a : []).map(x => ({ id: x.Device || x.Id, town: x.Town || '', mark: x.Landmark || '', lat: +x.CoordinateLatitude, lng: +x.Coordinatelongitude,
+            pm25: parseFloat(x['PM2.5']), temp: parseFloat(x.Temp), hum: parseFloat(x.Hum), t: x.Time || '' })).filter(x => x.lat > 23 && x.lng > 119);
+        Iot.at = Date.now(); Iot.err = ''; return Iot.data;
+    }).catch(e => { Iot.err = e.message || String(e); return Iot.data; }).finally(() => { Iot.p = null; }));
+}
+function iotDraw() {
+    const K = IOT_KIND[Iot.kind];
+    if (!K || !Iot.data) { if (Iot.cv) Iot.cv.style.display = 'none'; Iot.dots.clearLayers(); iotLegend(); return; }
+    const size = map.getSize(), W = size.x, H = size.y;
+    if (!Iot.cv) { Iot.cv = L.DomUtil.create('canvas', 'iot-cv', map.getPane('iotPane')); }
+    const cv = Iot.cv; cv.style.display = ''; cv.width = W; cv.height = H; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    L.DomUtil.setPosition(cv, map.containerPointToLayerPoint([0, 0]));
+    const ctx = cv.getContext('2d'); ctx.clearRect(0, 0, W, H);
+    const lat0 = map.getCenter().lat, mpp = 40075016.686 * Math.cos(lat0 * Math.PI / 180) / Math.pow(2, map.getZoom() + 8);
+    const R = IOT_R / mpp;   // 公尺 → 像素
+    const pts = [];
+    Iot.data.forEach(s => { const v = s[Iot.kind]; if (!K.ok(v)) return; const p = map.latLngToContainerPoint([s.lat, s.lng]); if (p.x < -R || p.y < -R || p.x > W + R || p.y > H + R) return; pts.push([p.x, p.y, v, s]); });
+    // 以 R 為格寬分桶，每格只找周圍 3×3 桶
+    const bs = Math.max(R, 8), buckets = new Map(), bk = (i, j) => i + ',' + j;
+    pts.forEach(p => { const k = bk(Math.floor(p[0] / bs), Math.floor(p[1] / bs)); if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(p); });
+    const gw = Math.ceil(W / IOT_CELL), gh = Math.ceil(H / IOT_CELL), img = ctx.createImageData(gw, gh), R2 = R * R;
+    for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+        const x = (gx + .5) * IOT_CELL, y = (gy + .5) * IOT_CELL, bi = Math.floor(x / bs), bj = Math.floor(y / bs);
+        let sw = 0, sv = 0, dmin = Infinity;
+        for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+            const l = buckets.get(bk(bi + di, bj + dj)); if (!l) continue;
+            for (const p of l) { const dx = p[0] - x, dy = p[1] - y, d2 = dx * dx + dy * dy; if (d2 > R2) continue; if (d2 < dmin) dmin = d2; const w = 1 / Math.max(d2, 4); sw += w; sv += w * p[2]; }
+        }
+        if (!sw) continue;
+        const c = iotColor(K.stops, sv / sw), o = (gy * gw + gx) * 4, f = Math.sqrt(dmin) / R;
+        img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = Math.round(125 * (1 - f * f));
+    }
+    const tmp = document.createElement('canvas'); tmp.width = gw; tmp.height = gh; tmp.getContext('2d').putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = true; ctx.drawImage(tmp, 0, 0, gw * IOT_CELL, gh * IOT_CELL);
+    // 拉近時畫感測器點 (可點看數值)
+    Iot.dots.clearLayers();
+    if (map.getZoom() >= 15) pts.filter(p => p[0] >= 0 && p[1] >= 0 && p[0] <= W && p[1] <= H).slice(0, 400).forEach(([, , v, s]) => {
+        const c = iotColor(K.stops, v);
+        L.circleMarker([s.lat, s.lng], { radius: 5, weight: 1.5, color: '#fff', fillColor: `rgb(${c})`, fillOpacity: 1 })
+            .bindTooltip(`${esc(s.mark || s.id)}<br>${K.name} <b>${Math.round(v * 10) / 10}</b> ${K.unit}<span class="muted"> · ${esc(s.town)} ${esc(s.t.slice(11, 16))}</span>`).addTo(Iot.dots);
+    });
+    if (!map.hasLayer(Iot.dots)) Iot.dots.addTo(map);
+    iotLegend(pts.length);
+}
+function iotLegend(n) {
+    const K = IOT_KIND[Iot.kind];
+    if (!K) { if (Iot.legend) Iot.legend.remove(); Iot.legend = null; return; }
+    if (!Iot.legend) { Iot.legend = L.control({ position: 'bottomleft' }); Iot.legend.onAdd = () => L.DomUtil.create('div', 'iot-legend'); Iot.legend.addTo(map); }
+    const el = Iot.legend.getContainer(), t = Iot.at ? new Date(Iot.at) : null;
+    el.innerHTML = `<b>${K.name}</b> <span class="muted">${K.unit}</span><div class="iot-bar">${K.legend.map(([v, lab]) => `<span style="background:rgb(${iotColor(K.stops, v)})">${lab}</span>`).join('')}</div>
+        <div class="muted">${Iot.err && !Iot.data ? '感測器資料暫時無法取得' : `微型感測器 ${n ?? ''} 支${t ? ` · ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')} 取得` : ''}`}${Iot.kind === 'hum' ? ' · 多數感測器濕度飽和，僅供參考' : ''}</div>`;
+}
+function iotSet(kind) {
+    Iot.kind = kind; store.set('txg_iot', kind);
+    clearInterval(Iot.timer); Iot.timer = null;
+    if (!kind) { iotDraw(); return; }
+    iotLoad().then(iotDraw);
+    Iot.timer = setInterval(() => { if (!document.hidden) iotLoad(true).then(iotDraw); }, IOT_TTL);
+}
+map.on('zoomstart', () => { if (Iot.cv) Iot.cv.style.display = 'none'; });
+map.on('moveend zoomend resize', () => { if (Iot.kind && Iot.data) iotDraw(); });
+if (Iot.kind) iotSet(Iot.kind);
 $('btn-base').onclick = e => { e.stopPropagation(); openBaseSettings(); };
 // Liquid Glass 桌面版：面板浮在地圖左側，縮放到範圍時預留左側面板寬度
 const _fitBounds = map.fitBounds.bind(map);
@@ -2058,6 +2170,9 @@ function openBaseSettings() {
         ${Object.entries(BASES).map(([k, B]) => `<label class="bs-opt"><input type="radio" name="bs-src" value="${k}" ${k === baseCfg.src ? 'checked' : ''}> ${B.name}</label>`).join('')}
         <label class="bs-opt"><input type="checkbox" id="bs-dark" ${baseCfg.dark ? 'checked' : ''}> 深色濾鏡 (Mapbox 以外)</label>
         <label class="bs-opt"><input type="checkbox" id="bs-gray" ${baseCfg.gray ? 'checked' : ''}> 灰階</label>
+        <b style="display:block;margin-top:8px">空品微型感測器</b>
+        <div class="bs-iot">${[['', '關'], ['pm25', 'PM2.5'], ['temp', '溫度'], ['hum', '濕度']].map(([k, n]) => `<label class="bs-opt"><input type="radio" name="bs-iot" value="${k}" ${k === Iot.kind ? 'checked' : ''}> ${n}</label>`).join('')}</div>
+        <div class="hint" style="margin-top:2px">臺中市環保局 微型感測器，每 10 分鐘更新，僅供參考</div>
         <div id="bs-mb" style="display:${baseCfg.src === 'mapbox' ? 'block' : 'none'}">
         <div class="row"><input id="bs-token" type="search" placeholder="Mapbox access token (pk.…)" value="${esc(baseCfg.token)}" style="flex:1"></div>
         <div class="row"><select id="bs-style">${Object.entries(MAPBOX_STYLES).map(([k, v]) => `<option value="${k}" ${k === baseCfg.style ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
@@ -2073,6 +2188,7 @@ function openBaseSettings() {
     });
     $('bs-dark').onchange = e => { baseCfg.dark = e.target.checked; saveBase(); applyBase(); };
     $('bs-gray').onchange = e => { baseCfg.gray = e.target.checked; saveBase(); applyBase(); };
+    d.querySelectorAll('input[name=bs-iot]').forEach(e => e.onchange = () => iotSet(e.value));
     $('bs-style').onchange = e => { $('bs-custom-row').style.display = e.target.value === 'custom' ? 'flex' : 'none'; };
     $('bs-ok').onclick = () => { baseCfg.token = $('bs-token').value.trim(); baseCfg.style = $('bs-style').value; baseCfg.custom = $('bs-custom').value.trim(); saveBase(); applyBase();
         $('base-note').textContent = baseCfg.token ? '已套用。' : '請貼上 token。'; };
@@ -2129,6 +2245,61 @@ const MapStack = L.Control.extend({
     }
 });
 map.addControl(new MapStack());
+// ---------- 天氣小標籤 (Apple Maps 風格，地圖右上、定位鈕下方) ----------
+//   資料：data 分支 weather/now.json (GitHub Actions weather-watch 每 10 分鐘由氣象署／環境部／NCDR 整理，網頁不帶金鑰)
+//   以地圖中心為準：最近的氣象站 (所在區＝預報區)、最近的空品測站
+//   有大雷雨即時訊息、颱風、24 小時內臺中有感地震、天氣特報時，上方多一個警報標籤；大雷雨影響範圍畫在地圖上
+const WX_URL = () => window.WX_URL || `https://raw.githubusercontent.com/andrewwangarchnycu/Schematic-Transit-Taichung/data/weather/now.json?t=${Math.floor(Date.now() / 120000)}`;
+const Wx = { data: null, at: 0, err: '', open: false, el: null, storm: L.layerGroup().addTo(map), key: '' };
+const WX_ICON = w => !w ? '🌡️' : /雷/.test(w) ? '⛈️' : /雪/.test(w) ? '🌨️' : /雨/.test(w) ? (/晴/.test(w) ? '🌦️' : '🌧️') : /霧|霾|靄/.test(w) ? '🌫️' : /陰/.test(w) ? '☁️' : /多雲/.test(w) ? (/晴/.test(w) ? '🌤️' : '⛅') : /晴/.test(w) ? (new Date().getHours() >= 18 || new Date().getHours() < 6 ? '🌙' : '☀️') : '🌡️';
+const AQI_C = a => a === null ? '#8e8e93' : a <= 50 ? '#00e400' : a <= 100 ? '#ffff00' : a <= 150 ? '#ff7e00' : a <= 200 ? '#ff0000' : a <= 300 ? '#8f3f97' : '#7e0023';
+const wxNear = (list, lat, lng, iLat, iLng) => { let b = null, bd = Infinity; (list || []).forEach(x => { const d = (x[iLat] - lat) ** 2 + ((x[iLng] - lng) * Math.cos(lat * Math.PI / 180)) ** 2; if (d < bd) { bd = d; b = x; } }); return b; };
+const wxHM = s => (s || '').slice(11, 16);
+async function wxLoad() {
+    try { const r = await fetch(WX_URL(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); Wx.data = await r.json(); Wx.at = Date.now(); Wx.err = ''; }
+    catch (e) { Wx.err = e.message || String(e); }
+    wxRender();
+}
+function wxAlerts() {
+    const d = Wx.data; if (!d) return [];
+    const a = [];
+    (d.storm || []).forEach(s => a.push({ ic: '⛈️', cls: 'red', t: '大雷雨即時訊息', sub: s.area, text: s.text, time: `${wxHM(s.onset)}–${wxHM(s.expires)}` }));
+    (d.ty || []).forEach(t => a.push({ ic: '🌀', cls: t.warn ? 'red' : 'orange', t: (t.warn ? t.warn.title : '颱風') + ' ' + t.name, sub: `中心 ${t.lat}°N ${t.lng}°E · 最大風速 ${t.wind ?? '—'} m/s`, text: t.warn ? t.warn.text : '', time: wxHM(t.time) }));
+    (d.eq || []).filter(e => e.tc).forEach(e => a.push({ ic: '〰️', cls: /紅|橙/.test(e.color) ? 'red' : 'orange', t: `地震 規模 ${e.mag} · 臺中 ${e.tc}`, sub: e.loc, text: e.text, time: wxHM(e.time), url: e.url }));
+    (d.warn || []).forEach(w => a.push({ ic: '⚠️', cls: 'orange', t: w.title, sub: `${(w.start || '').slice(5, 16)} – ${(w.end || '').slice(5, 16)}`, text: w.text }));
+    return a;
+}
+function wxRender() {
+    if (!Wx.el) return;
+    const d = Wx.data, c = map.getCenter();
+    if (!d) { Wx.el.innerHTML = Wx.err ? `<div class="wx-card wx-mini" title="天氣資料暫時無法取得：${esc(Wx.err)}">🌡️ —</div>` : ''; return; }
+    const ob = wxNear(d.obs, c.lat, c.lng, 2, 3), aq = wxNear(d.aqi, c.lat, c.lng, 1, 2);
+    const town = ob ? ob[1] : '', fc = (d.fc || {})[town] || [];
+    const wxNow = (ob && ob[6]) || (fc[0] && fc[0][1]) || '';
+    const al = wxAlerts();
+    // 大雷雨影響範圍
+    const sk = (d.storm || []).map(s => s.onset + s.area).join('|');
+    if (sk !== Wx.key) { Wx.key = sk; Wx.storm.clearLayers(); (d.storm || []).forEach(s => (s.polys || []).forEach(p => L.polygon(p, { color: '#ff453a', weight: 2, dashArray: '6 5', fillColor: '#ff453a', fillOpacity: .12, interactive: false }).addTo(Wx.storm))); }
+    const head = al.length ? `<div class="wx-card wx-alert ${al[0].cls}" data-wx="1">${al[0].ic} ${esc(al[0].t)}${al.length > 1 ? ` <span class="wx-more">+${al.length - 1}</span>` : ''}</div>` : '';
+    const card = `<div class="wx-card" data-wx="1"><span class="wx-ic">${WX_ICON(wxNow)}</span><span class="wx-t">${ob ? Math.round(ob[4]) + '°' : '—'}</span></div>
+        ${aq ? `<div class="wx-card wx-aqi" data-wx="1"><i style="background:${AQI_C(aq[3])}"></i>AQI ${aq[3] ?? '—'}</div>` : ''}`;
+    const det = !Wx.open ? '' : `<div class="wx-pop">
+        <div class="wx-pop-h"><b>${esc(town || '臺中市')}</b> <span class="muted">${esc(wxNow)}</span><button class="bs-x" data-wx-x="1" type="button" aria-label="關閉">×</button></div>
+        ${al.map(a => `<div class="wx-al ${a.cls}"><b>${a.ic} ${esc(a.t)}</b>${a.time ? ` <span class="muted">${esc(a.time)}</span>` : ''}${a.sub ? `<div class="muted">${esc(a.sub)}</div>` : ''}${a.text ? `<div class="wx-al-t">${esc(a.text)}</div>` : ''}${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">地震報告</a>` : ''}</div>`).join('')}
+        ${ob ? `<div class="wx-row"><span>${WX_ICON(wxNow)} ${Math.round(ob[4] * 10) / 10}°C</span><span>濕度 ${ob[5] ?? '—'}%</span><span>今日雨量 ${ob[7] ?? '—'} mm</span></div><div class="muted small">${esc(ob[0])} 氣象站 · ${wxHM(ob[8])} 觀測</div>` : ''}
+        ${fc.length ? `<div class="wx-fc">${fc.slice(0, 6).map(f => `<div><span class="muted">${wxHM(f[0])}</span><span>${WX_ICON(f[1])}</span><b>${f[4] ?? '—'}°</b><span class="wx-pop-p">${f[3] ? '💧' + f[3] + '%' : ''}</span></div>`).join('')}</div>` : ''}
+        ${aq ? `<div class="wx-row"><span><i class="wx-dot" style="background:${AQI_C(aq[3])}"></i>AQI ${aq[3] ?? '—'} ${esc(aq[4] || '')}</span><span>PM2.5 ${aq[5] ?? '—'}</span></div><div class="muted small">${esc(aq[0])} 測站 · ${esc((aq[7] || '').slice(11))} 發布${aq[6] ? ' · 主要污染物 ' + esc(aq[6]) : ''}</div>` : ''}
+        <div class="muted small" style="margin-top:6px">中央氣象署、環境部、NCDR · ${wxHM(d.gen ? new Date(Date.parse(d.gen) + 8 * 3600e3).toISOString() : '')} 更新</div></div>`;
+    Wx.el.innerHTML = head + card + det;
+    Wx.el.querySelectorAll('[data-wx]').forEach(e => e.onclick = ev => { L.DomEvent.stop(ev); Wx.open = !Wx.open; wxRender(); });
+    const x = Wx.el.querySelector('[data-wx-x]'); if (x) x.onclick = ev => { L.DomEvent.stop(ev); Wx.open = false; wxRender(); };
+}
+const WxCtl = L.Control.extend({ options: { position: 'topright' }, onAdd() { const box = L.DomUtil.create('div', 'wx-box leaflet-control'); Wx.el = box; L.DomEvent.disableClickPropagation(box); L.DomEvent.disableScrollPropagation(box); return box; } });
+map.addControl(new WxCtl());
+map.on('moveend', () => { if (Wx.data) wxRender(); });
+wxLoad();
+setInterval(() => { if (!document.hidden) wxLoad(); }, 5 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - Wx.at > 5 * 60 * 1000) wxLoad(); });
 function locBtnState() {
     if (!Loc.btn) return;
     Loc.btn.className = 'loc' + (Loc.watch === null ? '' : Loc.follow ? ' follow' : ' on') + (Loc.compassMode && Loc.watch !== null ? ' compass' : '') + (Loc.err ? ' err' : '');

@@ -15,3 +15,6 @@ analysis/cache/
 analysis/output/
 tools/est_cache/
 tools/cache/
+
+# 本機開發用 氣象署／環境部 金鑰 (不可上傳)
+weather-key.local.js

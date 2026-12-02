@@ -1,0 +1,53 @@
+# 天氣小標籤資料：每 10 分鐘抓氣象署 (觀測、預報、特報、颱風、地震)、環境部空品、NCDR 大雷雨即時訊息
+#   寫到 data 分支 weather/now.json (約 20 KB)；網頁只讀這個檔，不帶金鑰
+#   需要 repo secrets：CWA_KEY (中央氣象署開放資料授權碼)、MOENV_KEY (環境部 api_key)
+#   GitHub 排程不準時：可用外部排程 (cron-job.org) 每 10 分鐘 POST workflow_dispatch，同 dispatch-watch
+name: weather-watch
+on:
+  schedule:
+    - cron: '4,14,24,34,44,54 * * * *'
+  workflow_dispatch:
+concurrency:
+  group: weather-watch
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: 準備 data 分支
+        run: |
+          if git ls-remote --exit-code --heads origin data >/dev/null; then
+            git fetch --depth=1 origin data
+            git worktree add databr FETCH_HEAD
+            git -C databr checkout -B data
+          else
+            git worktree add --orphan -b data databr
+          fi
+      - name: 抓天氣
+        env:
+          CWA_KEY: ${{ secrets.CWA_KEY }}
+          MOENV_KEY: ${{ secrets.MOENV_KEY }}
+        run: node tools/watch_weather.js --out databr/weather
+      - name: Commit
+        run: |
+          cd databr
+          git add weather
+          if git diff --cached --quiet; then exit 0; fi
+          msg="weather: $(TZ=Asia/Taipei date '+%F %H:%M')"
+          git -c user.name="weather-watch" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "$msg"
+          # dispatch-watch 可能同時推送：被拒時改接在最新的 data 分支上重新提交 (只動 weather/now.json)
+          cp weather/now.json "$RUNNER_TEMP/now.json"
+          for i in 1 2 3; do
+            git push -q origin data && exit 0
+            sleep 5
+            git fetch -q --depth=1 origin data && git reset -q --hard FETCH_HEAD
+            mkdir -p weather && cp "$RUNNER_TEMP/now.json" weather/now.json && git add weather
+            git -c user.name="weather-watch" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "$msg" || exit 0
+          done
+          exit 1
