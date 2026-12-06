@@ -1032,6 +1032,7 @@ function refSave(route, v) {
     // 另存各站相對起站的行駛分鐘 (各班中位數)：未來日沒有站間旅行時間的路線 (例 700) 中途站用它推算
     const subs = {}, off = {}, med = a => { const b = a.slice().sort((x, y) => x - y), n = b.length; return n ? (n % 2 ? b[n >> 1] : (b[n / 2 - 1] + b[n / 2]) / 2) : null; };
     Object.entries(v.subs).forEach(([sub, ds]) => Object.entries(ds).forEach(([dir, o]) => {
+        if (!dailyUsable(o)) return;   // 站名錯亂、起站沒有時間的不存成參考班表
         const rows = dailyRows(o, null);
         const deps = rows.map(row => row[0]).filter(x => x !== null && x !== undefined && isFinite(x)).sort((a, b) => a - b);
         if (deps.length) (subs[sub] = subs[sub] || {})[dir] = deps;
@@ -1334,6 +1335,14 @@ const dayLoaded = route => !!(schedGet(route) || estGet(route) || todayOld(route
 //   站序對應：依站序保序對應 (同名站、環狀路線取順序上的下一個)，不直接用站名 indexOf
 const dayMemo = new Map();
 // 依站序保序對應：a、b 為站名序列 → a 的每一站在 b 的位置 (-1＝沒有)
+// 每日營運時刻表能不能用：至少一半班次要有起站時間 (比對取消／增調靠起站發車)，站名不能大多重複
+//   (例 2026-12-04 TDX 51 去程 62 站站名、站號全是「水景頭」：對到本方向只剩一站，起站沒有時間，
+//    原本會把路線班表每班都判成取消，整個方向變成「無此方向班次」)
+function dailyUsable(o) {
+    if (!o || !o.stops || !o.stops.length || new Set(o.stops).size < o.stops.length * 0.5) return false;
+    const rows = dailyRows(o, null);
+    return rows.length > 0 && rows.filter(r => r[0] !== null && r[0] !== undefined).length >= rows.length * 0.5;
+}
 function alignStops(a, b) {
     const out = new Array(a.length).fill(-1);
     let j = 0;
@@ -1426,7 +1435,7 @@ function daySched(route, ds) {
         // 今日：與每日營運時刻表比對發車 (±1 分視為同一班)，路線班表有、每日沒有＝取消；每日有、路線班表沒有＝增調
         //   (每日營運時刻表或其起訖站時刻版本皆可；取消班次不列入班次，所以早/遲配對、遲發判斷都不會把取消班次算成「尚未發車」)
         const TO = ds === todayKey() ? todayOld(route) : null, o = TO && TO.subs[sub] && TO.subs[sub][dir];
-        const oOK = o && (o.kind === 'table' || o.kind === 'interp' || o.kind === 'dep');
+        const oOK = o && (o.kind === 'table' || o.kind === 'interp' || o.kind === 'dep') && dailyUsable(o);
         const oi = oOK && o.stops !== stops ? alignStops(stops, o.stops) : null;
         const dRows = oOK ? dailyRows(o, oi) : [];
         const dDep = dRows.map(row => row[0] !== null && row[0] !== undefined ? row[0] : null);
@@ -1487,7 +1496,7 @@ function daySched(route, ds) {
                 added = new Set(keep.map((k, n) => deps[k].add ? n : -1).filter(n => n >= 0));
                 rows = keep.map(k => rows[k]); ids = keep.map(k => ids[k]);
             }
-        } else if (ds === todayKey() && todayOld(route) && todayOld(route).subs[sub] && todayOld(route).subs[sub][dir]) {
+        } else if (ds === todayKey() && todayOld(route) && todayOld(route).subs[sub] && dailyUsable(todayOld(route).subs[sub][dir])) {
             // 路線班表今日沒有預排班次 (只有班距) → 每日營運時刻表 (預排逐班逐站)
             const o = todayOld(route).subs[sub][dir];
             kind = 'daily';

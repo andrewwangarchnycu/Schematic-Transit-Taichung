@@ -1,3 +1,27 @@
 {
-  "stations": []
+  "stations": [
+    {
+      "id": "taichung",
+      "name": "臺中車站／臺中轉運中心",
+      "file": "taichung-station.geojson",
+      "lng": 120.686701,
+      "lat": 24.138089,
+      "r": 220,
+      "focus": 1,
+      "levels": [
+        {
+          "level": 1,
+          "name": "1F 公車"
+        },
+        {
+          "level": 2,
+          "name": "2F 大廳"
+        },
+        {
+          "level": 3,
+          "name": "3F 月台"
+        }
+      ]
+    }
+  ]
 }
