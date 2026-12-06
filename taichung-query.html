@@ -5450,7 +5450,7 @@ function indoorFeatures(st, gj) {
         const q = f.properties || {}, L = +q.level;
         if (!f.geometry || !/Polygon/.test(f.geometry.type) || !isFinite(L) || q.kind === 'void') return;
         const k = IND_KIND[q.kind] ? q.kind : 'floor', z = lv.indexOf(L) * IND_FLOOR_H, [c, h] = IND_KIND[k], hh = q.height !== undefined && q.height !== null && isFinite(+q.height) ? +q.height : h;
-        out.push({ type: 'Feature', geometry: f.geometry, properties: { st: st.id, level: L, lit: L === lit, c: q.color || c,
+        out.push({ type: 'Feature', geometry: f.geometry, properties: { st: st.id, level: L, lit: L === lit, up: L > lit, c: q.color || c,
             b: k === 'floor' ? z : z + IND_SLAB, h: k === 'floor' ? z + IND_SLAB : z + IND_SLAB + Math.max(0.1, hh) } });
     });
     return out;
@@ -5475,13 +5475,16 @@ function indoorDraw() {
     src.setData({ type: 'FeatureCollection', features: Indoor.on.flatMap(x => indoorFeatures(x.st, x.gj)) });
     indoorUi();
 }
-// 畫面中心在某站範圍內 (放大到 15.5 以上)：右側樓層切換；Standard 的 3D 建物先隱藏 (乾淨底圖)
+// 畫面中心在某站範圍內 (放大到 15.5 以上)：右側樓層切換
+// Standard 的 3D 建物不透明，會擋住室內樓層：只要畫面內看得到有室內資料的站 (14 級以上) 就隱藏 3D 建物／地標／立面
+const IND_3D_PROPS = ['show3dObjects', 'show3dBuildings', 'show3dLandmarks', 'show3dFacades'];
 function indoorUi() {
     const m = Nav.map, box = $('nav-ind');
     if (!m || !box) return;
     const c = m.getCenter(), near = m.getZoom() >= 15.5 ? Indoor.on.find(x => Math.hypot((c.lng - x.st.lng) * 101700, (c.lat - x.st.lat) * 110900) <= (x.st.r || 150) + 250) : null;
-    const clean = !!near;
-    if (clean !== Indoor.clean) { Indoor.clean = clean; try { m.setConfigProperty('basemap', 'show3dObjects', !clean); } catch (e) {} }
+    const b = m.getBounds(), pad = st => (st.r || 150) / 101700;
+    const clean = m.getZoom() >= 14 && Indoor.on.some(x => x.st.lng + pad(x.st) > b.getWest() && x.st.lng - pad(x.st) < b.getEast() && x.st.lat + pad(x.st) > b.getSouth() && x.st.lat - pad(x.st) < b.getNorth());
+    if (clean !== Indoor.clean) { Indoor.clean = clean; IND_3D_PROPS.forEach(k => { try { m.setConfigProperty('basemap', k, !clean); } catch (e) {} }); }
     Indoor.near = near ? near.st.id : null;
     if (!near) { box.hidden = true; box.innerHTML = ''; return; }
     const lv = indLevels(near.gj), lit = indLit(near.st, lv);
@@ -5512,12 +5515,14 @@ function navLayers() {
     m.addLayer({ id: 'nav-arrows', type: 'symbol', source: 'nav-legs', slot: 'top',
         layout: { 'symbol-placement': 'line', 'symbol-spacing': 40, 'icon-image': 'nav-arrow', 'icon-size': 0.55, 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map' },
         paint: { 'icon-emissive-strength': 1 } });
-    // 轉乘站室內樓層：其他層半透明、目前層不透明
+    // 轉乘站室內樓層：目前層不透明、下方層半透明、上方層幾乎透明
+    //   半透明的立體面仍會寫入深度：要先畫目前層，再畫半透明層，否則目前層被前面的半透明層擋掉
     m.addSource('nav-indoor', { type: 'geojson', data: E });
     const indPaint = op => ({ 'fill-extrusion-color': ['get', 'c'], 'fill-extrusion-base': ['get', 'b'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': op,
         'fill-extrusion-vertical-gradient': false, 'fill-extrusion-emissive-strength': 0.6 });
-    m.addLayer({ id: 'nav-indoor-dim', type: 'fill-extrusion', source: 'nav-indoor', slot: 'middle', filter: ['!', ['get', 'lit']], paint: indPaint(0.18) });
     m.addLayer({ id: 'nav-indoor-lit', type: 'fill-extrusion', source: 'nav-indoor', slot: 'middle', filter: ['get', 'lit'], paint: indPaint(0.92) });
+    m.addLayer({ id: 'nav-indoor-dim', type: 'fill-extrusion', source: 'nav-indoor', slot: 'middle', filter: ['all', ['!', ['get', 'lit']], ['!', ['get', 'up']]], paint: indPaint(0.25) });
+    m.addLayer({ id: 'nav-indoor-up', type: 'fill-extrusion', source: 'nav-indoor', slot: 'middle', filter: ['get', 'up'], paint: indPaint(0.08) });
     // 3D 公車 (主車不透明、附近其他車半透明)；點擊看路線
     ['nav-bus3d', 'nav-bus3d-dim'].forEach(id => m.addSource(id, { type: 'geojson', data: E }));
     const busPaint = op => ({ 'fill-extrusion-color': ['get', 'c'], 'fill-extrusion-base': ['get', 'b'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': op,
