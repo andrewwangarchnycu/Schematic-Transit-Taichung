@@ -303,6 +303,12 @@
     #nav-map { position: absolute; inset: 0; }
     .nav-ind { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); z-index: 5; display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 6px; border-radius: 12px; background: rgba(28,28,30,.82); color: #fff; font-size: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.35); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
     .nav-ind[hidden] { display: none; }
+    #ind3d { position: fixed; inset: 0; z-index: 3100; background: var(--bg, #0e0f11); } #ind3d[hidden] { display: none; }
+    #ind3d-map { position: absolute; inset: 0; }
+    .ind3d-top { position: absolute; left: 12px; right: 12px; top: max(12px, env(safe-area-inset-top)); z-index: 5; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 14px; background: rgba(28,28,30,.82); color: #fff; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+    .ind3d-top .bs-x { position: static; margin-left: auto; }
+    .ind3d-hint { position: absolute; left: 12px; bottom: max(14px, env(safe-area-inset-bottom)); z-index: 5; padding: 6px 10px; border-radius: 10px; background: rgba(28,28,30,.78); color: #ddd; font-size: 12px; max-width: calc(100% - 24px); }
+    .ind3d-hint:empty { display: none; }
     .nav-ind b { font-size: 11px; text-align: center; max-width: 64px; line-height: 1.2; }
     .nav-ind button { font: inherit; font-weight: 700; border: 0; border-radius: 8px; padding: 6px 8px; background: rgba(255,255,255,.12); color: #fff; cursor: pointer; }
     .nav-ind button.on { background: #0a84ff; }
@@ -649,6 +655,7 @@
 <div id="api-detail"></div>
 <div id="base-set"></div>
 <div id="key-dlg"></div>
+<div id="ind3d" hidden><div id="ind3d-map"></div><div id="ind3d-ind" class="nav-ind"></div><div class="ind3d-top"><b id="ind3d-t"></b><button class="bs-x" id="ind3d-x" type="button" aria-label="關閉">×</button></div><div class="ind3d-hint" id="ind3d-hint"></div></div>
 <div id="nav"><div id="nav-map"></div><div id="nav-ind" class="nav-ind" hidden></div><div id="nav-top" class="nav-top"></div><div id="nav-sheet" class="nav-sheet"></div></div>
 <script src="taichung-network.js"></script>
 <script src="taichung-ids.js"></script>
@@ -2855,9 +2862,10 @@ function renderStation() {
         <div class="row"><button class="btn" id="b-eta">更新即時 (1 次 API)</button>
         ${need.length ? `<button class="btn" id="b-all">載入全部時刻表 (${need.length} 條路線，約 ${need.length * 2} 次 API${isToday ? `＋準點比對 ${need.length} 次` : ""})</button>` : ''}
         ${needA2.length ? `<button class="btn" id="b-a2">比對準點／遲發 (${needA2.length} 條路線，${needA2.length} 次 API)</button>` : ''}
-        ${nLoading ? `<span class="muted">排隊載入 ${nLoading} 筆…</span>` : ''}</div>
+        ${nLoading ? `<span class="muted">排隊載入 ${nLoading} 筆…</span>` : ''}<span id="st-3d"></span></div>
         <div class="hint">點路線列：載入/展開該站${isToday ? '今日' : ' ' + ds + ' '}全日時刻表${isToday ? '並比對準點' : ''}；點路線號碼：看整條路線。</div>` + cards + (isToday ? bikeHtml(st) : '');
     panel.scrollTop = keep;
+    ind3dButton(st);
     $('b-eta').onclick = () => loadEta('st:' + view.id, 'EstimatedTimeOfArrival/City/Taichung', { '$filter': st.stops.map(si => `StopUID eq '${STOPS[si].uid}'`).join(' or ') }, `${st.name} 即時`, true).catch(() => {});
     if ($('b-all')) $('b-all').onclick = () => { need.forEach(rt => { loadDay(rt).catch(() => {}); if (isToday) loadA2(rt).catch(() => {}); }); renderStation(); };
     if ($('b-a2')) $('b-a2').onclick = () => { needA2.forEach(rt => loadA2(rt).catch(() => {})); renderStation(); };
@@ -5492,6 +5500,57 @@ function indoorUi() {
     box.hidden = false;
     box.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { Indoor.lit.set(near.st.id, +b.dataset.lv); indoorDraw(); });
 }
+// ---------- 站點頁 3D 室內預覽 (Mapbox，不必開導航) ----------
+//   站點在有室內資料的站範圍內 (r＋200 m) 時，站點頁多一個「3D 室內樓層」按鈕；開一個獨立的 Mapbox 地圖，樓層疊成 3D、可切換目前層
+const Ind3D = { map: null, st: null, gj: null };
+function ind3dButton(st) {
+    try { Indoor; } catch (e) { return; }   // 宣告前呼叫 (啟動時還原站點頁)
+    indoorIndex().then(list => {
+        const box = $('st-3d'); if (!box || !view || view.type !== 'station' || STATIONS.get(view.id) !== st) return;
+        const hit = list.find(x => Math.hypot((st.lng - x.lng) * 101700, (st.lat - x.lat) * 110900) <= (x.r || 150) + 200);
+        if (!hit) { box.innerHTML = ''; return; }
+        box.innerHTML = `<button class="btn" id="b-3d" title="${esc(hit.name)}">🏢 3D 室內樓層</button>`;
+        $('b-3d').onclick = () => ind3dOpen(hit);
+    });
+}
+function ind3dOpen(st) {
+    if (!baseCfg.token) { alert('3D 室內預覽需要 Mapbox token：地圖右上「地圖圖層」選 Mapbox 並貼上 token'); return; }
+    const box = $('ind3d'); box.hidden = false; $('ind3d-t').textContent = st.name; $('ind3d-hint').textContent = '載入中…';
+    Ind3D.st = st;
+    Promise.all([navLoadGL(), indoorLoad(st)]).then(([, gj]) => {
+        if (!gj) { $('ind3d-hint').textContent = '室內資料讀取失敗'; return; }
+        Ind3D.gj = gj;
+        if (Ind3D.map) { Ind3D.map.remove(); Ind3D.map = null; }
+        mapboxgl.accessToken = baseCfg.token;
+        const m = Ind3D.map = new mapboxgl.Map({ container: 'ind3d-map', style: 'mapbox://styles/mapbox/standard', center: [st.lng, st.lat], zoom: 17, pitch: 58, bearing: -30, antialias: true });
+        m.on('style.load', () => {
+            const h = new Date().getHours(), light = document.documentElement.dataset.theme === 'glass';
+            try { m.setConfigProperty('basemap', 'lightPreset', light ? (h >= 17 && h < 19 ? 'dusk' : 'day') : 'night'); } catch (e) {}
+            IND_3D_PROPS.forEach(k => { try { m.setConfigProperty('basemap', k, false); } catch (e) {} });   // 3D 建物會擋住室內樓層
+            m.addSource('ind3d', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+            const paint = op => ({ 'fill-extrusion-color': ['get', 'c'], 'fill-extrusion-base': ['get', 'b'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': op,
+                'fill-extrusion-vertical-gradient': false, 'fill-extrusion-emissive-strength': 0.6 });
+            // 先畫目前層，再畫半透明層 (半透明立體面仍寫入深度)
+            m.addLayer({ id: 'ind3d-lit', type: 'fill-extrusion', source: 'ind3d', slot: 'middle', filter: ['get', 'lit'], paint: paint(0.92) });
+            m.addLayer({ id: 'ind3d-dim', type: 'fill-extrusion', source: 'ind3d', slot: 'middle', filter: ['all', ['!', ['get', 'lit']], ['!', ['get', 'up']]], paint: paint(0.25) });
+            m.addLayer({ id: 'ind3d-up', type: 'fill-extrusion', source: 'ind3d', slot: 'middle', filter: ['get', 'up'], paint: paint(0.08) });
+            ind3dDraw();
+            $('ind3d-hint').textContent = '拖曳旋轉／縮放；右側切換樓層。地下層與各層依序疊在地面上 (示意)';
+        });
+        m.on('error', e => { if (e && e.error && /401|403|token/i.test(String(e.error.message || e.error.status))) $('ind3d-hint').textContent = 'Mapbox token 無效或網址受限'; });
+        m.addControl(new mapboxgl.NavigationControl({ visualizePitch: true }), 'bottom-right');
+    }).catch(e => { $('ind3d-hint').textContent = (e && e.message) || 'Mapbox 載入失敗'; });
+}
+function ind3dDraw() {
+    const m = Ind3D.map, st = Ind3D.st, gj = Ind3D.gj; if (!m || !gj || !m.getSource('ind3d')) return;
+    m.getSource('ind3d').setData({ type: 'FeatureCollection', features: indoorFeatures(st, gj) });
+    const lv = indLevels(gj), lit = indLit(st, lv), box = $('ind3d-ind');
+    box.innerHTML = lv.slice().reverse().map(L => `<button data-lv="${L}" class="${L === lit ? 'on' : ''}">${esc(indLvName(st, L))}</button>`).join('');
+    box.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { Indoor.lit.set(st.id, +b.dataset.lv); ind3dDraw(); });
+}
+function ind3dClose() { $('ind3d').hidden = true; if (Ind3D.map) { Ind3D.map.remove(); Ind3D.map = null; } }
+$('ind3d-x').onclick = ind3dClose;
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('ind3d').hidden) ind3dClose(); });
 // 某位置是否在室內站範圍內 (導航鏡頭拉高用)
 const indoorAt = ll => ll ? Indoor.on.find(x => Math.hypot((ll.lng - x.st.lng) * 101700, (ll.lat - x.st.lat) * 110900) <= (x.st.r || 150)) : null;
 function navArrowImg() {
