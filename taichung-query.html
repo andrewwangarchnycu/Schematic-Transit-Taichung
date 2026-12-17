@@ -1028,7 +1028,8 @@ const distAlong = r => { let acc = 0; return r.seq.map((si, k) => { if (k) { con
 const schedGet = route => cacheGet(SCH_PREFIX + route, v => Date.now() - v.at < 7 * 86400000);
 const estGet = route => cacheGet(EST_PREFIX + route, v => Date.now() - v.at < 30 * 86400000 && (!v.exp || todayKey() <= v.exp));
 // 備援：每日營運時刻表 (今日)
-const todayOld = route => cacheGet(TODAY_PREFIX + route, v => v.date === todayKey() && v.ver >= 3);
+// ver 4 (2026-12-17)：站名錯亂改依站序、缺方向補查每日站別時刻表；舊版快取 (可能少一個方向) 作廢重抓
+const todayOld = route => cacheGet(TODAY_PREFIX + route, v => v.date === todayKey() && v.ver >= 4);
 // 參考班表：TDX 每日營運時刻表只有今日 → 每次取得時依星期存下各方向發車時刻 (只存起站發車，約 1 KB／路線)
 //   未來日路線班表沒有預排班次 (只有班距) 時，用最近一次「服務型態相同」那天的發車時刻當參考 (標「參考」，實際以當日為準)
 const REF_PREFIX = 'txg_dref_v1:', REF_MAX_AGE = 35;
@@ -1259,7 +1260,7 @@ function loadToday(route, high = false) {
     if (todayOld(route)) { try { refSave(route, todayOld(route)); } catch (e) {} return Promise.resolve(todayOld(route)); }
     return loadOnce('t:' + route, async () => {
         const f = routeEq(route);
-        const v = { date: todayKey(), ver: 3, subs: {} };
+        const v = { date: todayKey(), ver: 4, subs: {} };
         const put = (sub, dir, kind, stops, trips, known, ids) => { (v.subs[sub] = v.subs[sub] || {})[dir] = known ? { kind, stops, trips, known, ids } : { kind, stops, trips, ids }; };
         const tt = await Api.run('DailyTimeTable/City/Taichung', { ...f, '$select': 'RouteName,SubRouteName,Direction,Timetables' }, { high, label: `${route} 今日時刻表` });
         tt.forEach(r => {
@@ -3870,9 +3871,16 @@ function ttRowHtml(route) {
     const v3 = ttSrc() === 'v3', E = estGet(route);
     return `<div class="row tt-row"><label class="muted">時刻依據 <select id="tt-src"><option value="s2s"${v3 ? '' : ' selected'}>站間旅行時間 (TDX)</option><option value="v3"${v3 ? ' selected' : ''}>站站班表 V3 ⚠️大流量</option></select></label>
             ${E ? `<span class="muted">此裝置已有 V3${v3 ? '' : '（未使用）'}</span>` : v3 ? (loading.has('esapi:' + route) ? '<span class="muted">V3 下載中…</span>'
-                : `<button class="btn v3-btn" id="b-v3" title="本月 V3 已用約 ${mbTxt(v3Usage().bytes)}／上限 ${mbTxt(v3Cap())}">⚠️ 下載此路線 V3（約 ${mbTxt(v3Estimate(route))}）</button><span class="muted">未下載前使用站間旅行時間</span>`) : ''}</div>`;
+                : `<button class="btn v3-btn" id="b-v3" title="本月 V3 已用約 ${mbTxt(v3Usage().bytes)}／上限 ${mbTxt(v3Cap())}">⚠️ 下載此路線 V3（約 ${mbTxt(v3Estimate(route))}）</button><span class="muted">未下載前使用站間旅行時間</span>`) : ''}<button class="btn" id="b-ttre" title="清除此路線在這台裝置的今日時刻表、路線班表、站間旅行時間快取後重新抓取 (約 3–4 次 API)">🔄 清除快取重抓時刻表</button></div>`;
 }
 function ttRowWire(routes, rerun) {
+    // 清除快取重抓：今日每日營運時刻表、路線班表、站間旅行時間 (V3 站站班表流量大，不動)
+    if ($('b-ttre')) $('b-ttre').onclick = () => {
+        const b = $('b-ttre'); b.disabled = true; b.textContent = '重抓中…';
+        routes.forEach(rt => { [TODAY_PREFIX, SCH_PREFIX, S2S_PREFIX].forEach(px => store.del(px + rt)); });
+        dayMemo.clear(); matchCache.clear();
+        Promise.all(routes.map(rt => loadDay(rt, true).catch(() => null))).finally(() => { dayMemo.clear(); matchCache.clear(); rerun(); });
+    };
     $('tt-src').onchange = e => {
         try { localStorage.setItem(TT_KEY, e.target.value); } catch (er) {}
         dayMemo.clear(); matchCache.clear();
