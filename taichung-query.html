@@ -1024,12 +1024,13 @@ function boardHeading(items) {
 const TODAY_PREFIX = 'txg_sched_v1:', SCH_PREFIX = 'txg_sch_v2:', EST_PREFIX = 'txg_est_v1:';
 const loading = new Map(), estErr = new Map();
 const cacheGet = (k, valid) => { const v = store.get(k); return v && valid(v) ? v : null; };
+const FB_MPM = 300;   // 沒有任何行駛時間資料時，依距離估算的平均速度 (公尺／分，含停靠)
 const distAlong = r => { let acc = 0; return r.seq.map((si, k) => { if (k) { const a = STOPS[r.seq[k - 1]], b = STOPS[si]; acc += Math.hypot((b.lng - a.lng) * 101700, (b.lat - a.lat) * 110900); } return acc; }); };
 const schedGet = route => cacheGet(SCH_PREFIX + route, v => Date.now() - v.at < 7 * 86400000);
 const estGet = route => cacheGet(EST_PREFIX + route, v => Date.now() - v.at < 30 * 86400000 && (!v.exp || todayKey() <= v.exp));
 // 備援：每日營運時刻表 (今日)
-// ver 4 (2026-12-17)：站名錯亂改依站序、缺方向補查每日站別時刻表；舊版快取 (可能少一個方向) 作廢重抓
-const todayOld = route => cacheGet(TODAY_PREFIX + route, v => v.date === todayKey() && v.ver >= 4);
+// ver 4 (2026-12-17)：站名錯亂改依站序、缺方向補查每日站別時刻表；ver 5：起訖時間差不穩定者不當同一班 (例 700)；舊版快取作廢重抓
+const todayOld = route => cacheGet(TODAY_PREFIX + route, v => v.date === todayKey() && v.ver >= 5);
 // 參考班表：TDX 每日營運時刻表只有今日 → 每次取得時依星期存下各方向發車時刻 (只存起站發車，約 1 KB／路線)
 //   未來日路線班表沒有預排班次 (只有班距) 時，用最近一次「服務型態相同」那天的發車時刻當參考 (標「參考」，實際以當日為準)
 const REF_PREFIX = 'txg_dref_v1:', REF_MAX_AGE = 35;
@@ -1260,7 +1261,7 @@ function loadToday(route, high = false) {
     if (todayOld(route)) { try { refSave(route, todayOld(route)); } catch (e) {} return Promise.resolve(todayOld(route)); }
     return loadOnce('t:' + route, async () => {
         const f = routeEq(route);
-        const v = { date: todayKey(), ver: 4, subs: {} };
+        const v = { date: todayKey(), ver: 5, subs: {} };
         const put = (sub, dir, kind, stops, trips, known, ids) => { (v.subs[sub] = v.subs[sub] || {})[dir] = known ? { kind, stops, trips, known, ids } : { kind, stops, trips, ids }; };
         const tt = await Api.run('DailyTimeTable/City/Taichung', { ...f, '$select': 'RouteName,SubRouteName,Direction,Timetables' }, { high, label: `${route} 今日時刻表` });
         tt.forEach(r => {
@@ -1303,6 +1304,10 @@ function loadToday(route, high = false) {
                         pts.sort((a, b) => a[0] - b[0]);
                         if (pts.every((p, j) => !j || (p[0] > pts[j - 1][0] && p[1] > pts[j - 1][1]))) ok.set(k, pts);
                     });
+                    // 同一班的起訖時間差應大致固定 (500延：87–91 分)；差很多 (700：44–88 分) 是兩端各自發車，只是剛好遞增
+                    const dur = [...ok.values()].map(pts => pts[pts.length - 1][1] - pts[0][1]).sort((a, b) => a - b);
+                    const md = dur.length ? dur[dur.length >> 1] : 0;
+                    if (dur.length && dur.filter(x => Math.abs(x - md) <= Math.max(8, md * 0.25)).length < dur.length * 0.8) ok.clear();
                     return { ok, multi };
                 };
                 let ref = null, bySeq = null;
@@ -1470,6 +1475,33 @@ function daySched(route, ds) {
             deps.sort((a, b) => a.t - b.t);
             dailyBackbone = true;
         }
+        // 中途站都沒有行駛時間來源 (無站間旅行時間、V3、參考班表)：
+        //   1. 對向今日每日營運時刻表 (或參考班表) 有完整逐站時刻 → 以對向各站行駛時間反推 (例 700 回程)
+        //   2. 否則依路線距離估算 (每分鐘 FB_MPM 公尺，含停靠) (例 500延 今日只有兩端發車)
+        let fbOff = null, fbSrc = null;
+        if (!s2sFn && !prof.length && !refOff && stops.length > 2) {
+            const med = a => { const b = a.filter(x => x !== null && isFinite(x)).sort((x, y) => x - y), n = b.length; return n ? (n % 2 ? b[n >> 1] : (b[n / 2 - 1] + b[n / 2]) / 2) : null; };
+            const oppStops = (TO && TO.subs[sub] && TO.subs[sub][1 - dir]) || null;
+            let oo = null;   // 對向：{ stops, off } (各站相對起站分鐘)
+            if (oppStops && oppStops.kind === 'table' && dailyUsable(oppStops)) {
+                const rr = dailyRows(oppStops, null).filter(r0 => r0[0] !== null && r0[0] !== undefined);
+                oo = { stops: oppStops.stops, off: oppStops.stops.map((_, j) => j ? med(rr.map(r0 => r0[j] !== null && r0[j] !== undefined ? r0[j] - r0[0] : null).filter(x => x === null || (x >= 0 && x < 300))) : 0) };
+            } else if (REF && REF.off && REF.off[sub] && REF.off[sub][1 - dir]) oo = REF.off[sub][1 - dir];
+            if (oo) {
+                const tot = Math.max(...oo.off.filter(x => x !== null && isFinite(x)));
+                const back = stops.map(n => { const j = oo.stops.lastIndexOf(n); return j >= 0 && oo.off[j] !== null ? tot - oo.off[j] : null; });
+                if (back.filter(x => x !== null).length >= stops.length * 0.5) {
+                    const b0 = back.find(x => x !== null);   // 本方向起站對應的反推值歸零
+                    fbOff = back.map((x, i) => i === 0 ? 0 : x === null ? null : Math.max(0, x - b0)); fbSrc = 'opp';
+                    // 對向沒有的站 (例 700 回程終點翁子保養場)：依距離由前後已知站內插／外推
+                    if (R) { const dd = distAlong(R); fbOff = fbOff.map((x, i) => { if (x !== null) return x;
+                        let j = i - 1; while (j >= 0 && fbOff[j] === null) j--; let k = i + 1; while (k < fbOff.length && fbOff[k] === null) k++;
+                        if (j >= 0 && k < fbOff.length) return fbOff[j] + (fbOff[k] - fbOff[j]) * (dd[i] - dd[j]) / ((dd[k] - dd[j]) || 1);
+                        return j >= 0 ? fbOff[j] + (dd[i] - dd[j]) / FB_MPM : null; }); }
+                }
+            }
+            if (!fbOff && R) { const dd = distAlong(R); fbOff = dd.map(x => x / FB_MPM); fbSrc = 'dist'; }
+        }
         let refDate = null;
         const rd = !deps.length && !(ds === todayKey() && (o || loading.has('t:' + route))) && REF && REF.subs[sub] && REF.subs[sub][dir];
         if (rd && rd.length) {
@@ -1486,6 +1518,7 @@ function daySched(route, ds) {
                 let off = null;
                 if (s2sFn) off = s2sFn(d.t);
                 else if (!prof.length && refOff) off = refOff;
+                else if (!prof.length && fbOff) off = fbOff;
                 else if (pair[k] >= 0) off = prof[pair[k]].off;
                 else if (prof.length) {
                     // 沒配到：前後最近兩班的行駛時間依發車時刻內插
@@ -1516,7 +1549,13 @@ function daySched(route, ds) {
             // 路線班表今日沒有預排班次 (只有班距) → 每日營運時刻表 (預排逐班逐站)
             const o = todayOld(route).subs[sub][dir];
             kind = 'daily';
-            rows = dailyRows(o, o.stops === stops ? null : alignStops(stops, o.stops));
+            const oi2 = o.stops === stops ? null : alignStops(stops, o.stops);
+            // 起訖站時刻版本 (interp)：中途站用按距離內插的值 (估計)；只有起站發車 (dep)：中途站用行駛時間來源 (站間／參考／對向／距離) 推算
+            rows = o.kind === 'interp' ? o.trips.map(row => (oi2 || row.map((_, j) => j)).map(j => j >= 0 && row[j] !== undefined ? row[j] : null)) : dailyRows(o, oi2);
+            const offD = s2sFn ? null : !prof.length && refOff ? refOff : !prof.length && fbOff ? fbOff : null;
+            if (o.kind !== 'interp' && (s2sFn || offD)) rows = rows.map(row => { if (row[0] === null || row[0] === undefined) return row;
+                const off = s2sFn ? s2sFn(row[0]) : offD; return row.map((x, i) => x !== null && x !== undefined ? x : off && off[i] !== null && off[i] !== undefined ? row[0] + off[i] : null); });
+            if (o.kind === 'interp') fbSrc = 'interp';
             ids = o.ids || rows.map((_, k) => String(k + 1));
         } else if (et) {
             kind = 'est';
@@ -1526,7 +1565,7 @@ function daySched(route, ds) {
         const hw = hwCity(route, wd, s ? s.freq.filter(f => f.days[wd]).map(f => [f.s, f.e, f.min, f.max]) : []);
         // 沒有班次可列、但路線班表有當日班距：只顯示班距 (不依班距排出班次)
         if (!rows || !rows.length) { if (hw.length && (ds !== todayKey() || (!o && !loading.has('t:' + route)))) (v.subs[sub] = v.subs[sub] || {})[dir] = { kind: 'hw', stops, trips: [], ids: [], hw, cancel: [], added: null, src: 'none' }; return; }
-        (v.subs[sub] = v.subs[sub] || {})[dir] = { kind, stops, trips: rows, ids, hw, cancel, added, refDate, src: kind === 'est' ? 'v3' : s2sFn ? 's2s' : prof.length ? 'v3' : 'none' };
+        (v.subs[sub] = v.subs[sub] || {})[dir] = { kind, stops, trips: rows, ids, hw, cancel, added, refDate, src: kind === 'est' ? 'v3' : s2sFn ? 's2s' : prof.length ? 'v3' : fbSrc === 'interp' ? 'interp' : refOff ? 'refoff' : fbOff ? fbSrc : 'none' };
     });
     // 單循環／只有一端發車：沒有預排發車的方向 (回程) 由去程推算 — 回程第 k 班＝去程第 k 班抵達端點＋端點間移動
     //   各站行駛時間：歷史 (V3 站站班表，只用裝置快取、不呼叫 API) 優先，其次 TDX 站間旅行時間
@@ -1549,14 +1588,21 @@ function daySched(route, ds) {
             return row[0] === null ? null : { base: row[0], off: row.map(x => x === null ? null : x - row[0]) };
         }).filter(Boolean).sort((a, b) => a.base - b.base) : [];
         const sb = !prof.length && T && T.subs[R.sub] && T.subs[R.sub][R.dir], s2sFn = sb && sb.length ? s2sProfile(R, sb, wd) : null;
+        // 都沒有：以去程實際全程時間 (中位數) 依距離比例分配到各站 (估計)
+        let fbL = null;
+        if (!prof.length && !s2sFn) {
+            const durs = oe.trips.map(row => row[last] !== null && row[last] !== undefined && row[0] !== null && row[0] !== undefined ? row[last] - row[0] : null).filter(x => x !== null && x > 0).sort((a, b) => a - b);
+            const dd = distAlong(R), tot = durs.length ? durs[durs.length >> 1] : dd[dd.length - 1] / FB_MPM;
+            fbL = dd.map(x => dd[dd.length - 1] ? x / dd[dd.length - 1] * tot : 0);
+        }
         const rows = starts.map(d => {
-            const row = new Array(stops.length).fill(null), off = prof.length ? profAt(prof, d.t, stops.length) : s2sFn ? s2sFn(d.t) : null;
+            const row = new Array(stops.length).fill(null), off = prof.length ? profAt(prof, d.t, stops.length) : s2sFn ? s2sFn(d.t) : fbL;
             row[0] = d.t;
             if (off) off.forEach((o, i) => { if (i && o !== null) row[i] = d.t + o; });
             return row;
         });
         (v.subs[R.sub] = v.subs[R.sub] || {})[R.dir] = { kind: 'loop', stops, trips: rows, ids: starts.map(x => '迴' + x.id), hw: cur ? cur.hw || [] : [], cancel: [], added: null,
-            src: prof.length ? 'v3' : s2sFn ? 's2s' : 'none', loop: { sub: lp.R.sub, end: oe.stops[last], gap: lp.gap } };
+            src: prof.length ? 'v3' : s2sFn ? 's2s' : fbL ? 'opp' : 'none', loop: { sub: lp.R.sub, end: oe.stops[last], gap: lp.gap } };
     });
     if (!Object.keys(v.subs).length) v.none = true;
     dayMemo.set(mk, v);
@@ -1605,9 +1651,12 @@ function timesAt(r, pos, dateStr) {
     // 沒有站間旅行時間、也沒有 V3 站站班表：中途站不推估
     if (!times.length) return { times: [], kind: 'none', noEst: !!i, note: i ? '本站無預估班表' : '今日無發車班次' };
     const kind = old ? (e.kind === 'table' ? 'sched' : 'est') : e.kind === 'ref' ? 'ref' : (e.kind === 'table' || e.kind === 'daily') ? 'sched' : 'est';
-    const srcTxt = !i ? '' : e.src === 's2s' ? '，各站時間＝發車＋TDX 站間旅行時間 (含每站停靠 10 秒)' : e.src === 'v3' ? '，各站時間＝發車＋近 3 個月歷史行駛時間 (V3)' : '，各站時間＝TDX 時刻表本身的各站時刻';
+    const srcTxt = !i ? '' : e.src === 's2s' ? '，各站時間＝發車＋TDX 站間旅行時間 (含每站停靠 10 秒)' : e.src === 'v3' ? '，各站時間＝發車＋近 3 個月歷史行駛時間 (V3)'
+        : e.src === 'refoff' ? '，各站時間＝發車＋過去每日營運時刻表的各站行駛時間 (估計)' : e.src === 'opp' ? '，各站時間＝發車＋對向今日各站行駛時間反推 (估計)'
+        : e.src === 'interp' ? '，中途站時間＝依起訖站時刻按距離內插 (估計)'
+        : e.src === 'dist' ? `，各站時間＝發車＋依路線距離估算 (約每分鐘 ${FB_MPM} 公尺，僅供參考)` : '，各站時間＝TDX 時刻表本身的各站時刻';
     const note = old ? '每日營運時刻表 (站站推估班表無法取得)'
-        : e.kind === 'loop' ? `回程時刻＝去程抵達 ${e.loop.end} 時刻${e.loop.gap ? `＋端點間約 ${Math.round(e.loop.gap)} 分` : ''}，再加${e.src === 'v3' ? '歷史行駛時間 (V3)' : e.src === 's2s' ? 'TDX 站間旅行時間 (含每站停靠 10 秒)' : '…'}推算 (單循環／只有一端發車，非實際發車時刻，請搭配公車動態)`
+        : e.kind === 'loop' ? `回程時刻＝去程抵達 ${e.loop.end} 時刻${e.loop.gap ? `＋端點間約 ${Math.round(e.loop.gap)} 分` : ''}，再加${e.src === 'v3' ? '歷史行駛時間 (V3)' : e.src === 's2s' ? 'TDX 站間旅行時間 (含每站停靠 10 秒)' : e.src === 'opp' ? '去程實際全程時間依距離分配 (估計)' : '…'}推算 (單循環／只有一端發車，非實際發車時刻，請搭配公車動態)`
         : e.kind === 'ref' ? `參考 ${e.refDate.slice(5).replace('-', '/')}（週${WD[new Date(e.refDate + 'T00:00:00').getDay()]}）每日營運時刻表發車，實際以當日為準 (路線班表為班距發車${hwTxt ? ' ' + hwTxt : ''})${srcTxt}`
         : e.kind === 'daily' ? `每日營運時刻表發車 (路線班表為班距發車${hwTxt ? ' ' + hwTxt : ''})${srcTxt}`
         : kind === 'sched' ? `路線班表發車 (${dayTxt})${srcTxt}`
