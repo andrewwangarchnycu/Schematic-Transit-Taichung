@@ -28,7 +28,9 @@ function band(line, w) {
 }
 const square = (ll, s) => { const [x, y] = toM(ll); return ring([[x - s, y - s], [x + s, y - s], [x + s, y + s], [x - s, y + s]].map(toLL)); };
 const F = [];
-const add = (level, kind, g, props = {}) => F.push({ type: 'Feature', properties: { level, kind, ...props }, geometry: { type: 'Polygon', coordinates: [ring(g)] } });
+// 網頁 3D 室內圖層用官方配置圖配色 (properties.color)：淺灰建物、灰色月台、青綠設施、深灰出入口；動線維持各自顏色
+const SIGN = { floor: '#dfe0e2', concourse: '#f4f4f5', corridor: '#ffffff', platform: '#b8bbbf', room: '#1d8c99', stairs: '#1d8c99', elevator: '#1d8c99', escalator: '#1d8c99', exit: '#2b2b2d', gate: '#5f6368', shop: '#d0d2d5', toilet: '#1d8c99', wall: '#9fa3a8' };
+const add = (level, kind, g, props = {}) => F.push({ type: 'Feature', properties: { level, kind, ...props, color: props.color || SIGN[kind] }, geometry: { type: 'Polygon', coordinates: [ring(g)] } });
 
 // ---- 幾何 ----
 const STATION = W(442234244), TC = W(1305878253), BRIDGE = W(659481588);
@@ -54,9 +56,9 @@ add(1, 'floor', TC, { name: '臺中轉運中心 北站 1F' });
 Object.entries(BUS).forEach(([k, id]) => add(1, 'platform', W(id), { name: `${k} 月台`, code: k, routes: ROUTES[k] }));
 [638988662, 638988663, 642310179, 642475140, 893278785, 667957975, 642310181, 642310174].forEach(id => add(1, 'corridor', band(W(id), 3.2), { name: '市區公車專用道 (高架橋下)' }));
 const lanes = TC_BAYS.map(b => { let g = W(b.w); if (b.w === 1576180060) g = g.filter(p => p[1] >= 24.13913 && p[1] <= 24.13991 && Math.abs(p[0] - 120.68667) < 0.00004); return { ...b, g }; });
-lanes.forEach(b => add(1, 'platform', band(b.g, 3.4), { name: `${b.code} 月台`, code: b.code, routes: b.txt }));
+lanes.forEach(b => add(1, 'platform', band(b.g, 3.4), { name: `${b.code} 月台`, code: b.code, routes: b.txt, color: '#c4c7cb' }));
 const H_LINE = [[120.68636, 24.13916], [120.68636, 24.13985]], DROP_LINE = [[120.68641, 24.13994], [120.68679, 24.13994]];   // 依官方配置圖推定
-add(1, 'platform', band(H_LINE, 2.6), { name: 'H 公車停靠區 (建國路側，示意)', code: 'H', routes: '公車停靠區' });
+add(1, 'platform', band(H_LINE, 2.6), { name: 'H 公車停靠區 (建國路側，示意)', code: 'H', routes: '公車停靠區', color: '#5f6368' });
 add(1, 'room', band(DROP_LINE, 3.5), { name: '大客車下車區 (南京路側，示意)' });
 Object.entries(BUS_STAIR).forEach(([k, [s, e]]) => { add(1, 'stairs', square(Nd(s), 1.3), { name: `${k} 月台樓梯 ↔ 2F` }); add(1, 'elevator', square(Nd(e), 1.1), { name: `${k} 月台電梯 ↔ 2F` }); });
 [[6022433281, '臺灣大道／前站出入口'], [12105984607, '大智北一街出入口']].forEach(([id, n]) => add(1, 'exit', square(Nd(id), 2), { name: n }));

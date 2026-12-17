@@ -1270,11 +1270,17 @@ function loadToday(route, high = false) {
             const ref = ROUTES.find(x => x.sub === sub && x.dir === dir);
             const stops = ref ? ref.seq.map(si => STOPS[si].name) : trips0[0].StopTimes.map(s => s.StopName.Zh_tw);
             const pos = new Map(); stops.forEach((n, i) => { if (!pos.has(n)) pos.set(n, i); });
+            // TDX 偶爾整個方向站名／站號全部相同 (例 2026-12-04 的 51 全是「水景頭」、2026-12-17 的 25 全是「大智市場(大智路)」)：
+            //   站名對不上，改依站序對應 (站數相同＝逐站對應；否則用 StopSequence－1)
+            const st0 = trips0[0].StopTimes || [], badName = st0.length > 3 && new Set(st0.map(s => s.StopName && s.StopName.Zh_tw)).size < st0.length * 0.5;
+            const idxOf = (t, s, k) => !badName ? pos.get(s.StopName.Zh_tw) : t.StopTimes.length === stops.length ? k : s.StopSequence >= 1 && s.StopSequence <= stops.length ? s.StopSequence - 1 : undefined;
             put(sub, dir, 'table', stops, trips0.map(t => { const row = new Array(stops.length).fill(null);
-                t.StopTimes.forEach(s => { const i = pos.get(s.StopName.Zh_tw); const tm = s.ArrivalTime || s.DepartureTime; if (i !== undefined && tm) row[i] = hm(tm); }); return row; }),
+                t.StopTimes.slice().sort((a, b) => a.StopSequence - b.StopSequence).forEach((s, k) => { const i = idxOf(t, s, k); const tm = s.ArrivalTime || s.DepartureTime; if (i !== undefined && tm) row[i] = hm(tm); }); return row; }),
                 null, trips0.map((t, k) => String(t.TripID != null ? t.TripID : k + 1)));
         });
-        if (!Object.keys(v.subs).length) {
+        // 每日營運時刻表缺任何一個方向 (例 2026-12-17 的 25 只有回程) 就補查每日站別時刻表，只補缺的方向
+        const missing = ROUTES.some(R => R.route === route && !(v.subs[R.sub] && v.subs[R.sub][R.dir]));
+        if (missing) {
             // DailyStopTimeTable 沒有 Direction 欄位 (選取會回 HTTP 400)；方向由有時刻的站在哪個方向的站序裡依序出現判斷
             //   各業者格式不一：有的兩站同序號＝同一班的起站發車與終點到站 (例 300：相差 46–52 分) → 可內插各站
             //   有的兩站同序號時刻相同＝兩端各自的發車 (例 675) → 不是同一班，不能內插，不採用
@@ -1305,11 +1311,13 @@ function loadToday(route, high = false) {
                     if (multi && ok.size >= multi * 0.8) { ref = R; bySeq = ok; break; }   // 八成以上班次沿站序遞增才採用
                 }
                 if (!ref) {
-                    // 兩端各自發車 (例 675)：有時刻的站都是某方向的起站 → 該站的時刻＝該方向今日發車班次 (中途站由 daySched 推算)
-                    const firsts = known.map(s => ROUTES.find(R => R.sub === sub && STOPS[R.seq[0]].name === s.StopName.Zh_tw && !(v.subs[sub] && v.subs[sub][R.dir])));
+                    // 兩端各自發車 (例 675、25)：有時刻的站都是某方向的起站 → 該站的時刻＝該方向今日發車班次 (中途站由 daySched 推算)
+                    //   已由每日營運時刻表取得的方向跳過，只補缺的方向
+                    const firsts = known.map(s => ROUTES.find(R => R.sub === sub && STOPS[R.seq[0]].name === s.StopName.Zh_tw));
                     if (!firsts.length || firsts.some(R => !R) || new Set(firsts.map(R => R.dir)).size !== firsts.length) return;
                     known.forEach((s, k) => {
                         const R = firsts[k], names = R.seq.map(si => STOPS[si].name);
+                        if (v.subs[sub] && v.subs[sub][R.dir]) return;
                         const tt = s.TimeTables.map(t => ({ q: t.Sequence, m: hm(t.DepartureTime || t.ArrivalTime) })).filter(x => isFinite(x.m)).sort((a, b) => a.m - b.m);
                         if (!tt.length) return;
                         put(sub, R.dir, 'dep', names, tt.map(x => { const row = new Array(names.length).fill(null); row[0] = x.m; return row; }), [0], tt.map(x => String(x.q)));
@@ -5463,6 +5471,31 @@ function indoorFeatures(st, gj) {
     });
     return out;
 }
+// 月台代碼標示 (官方配置圖風格：黑底白字圓標)：目前層有 code 的面，標在面中心、立體頂面高度
+function indCodeFeatures(st, gj) {
+    const lv = indLevels(gj), lit = indLit(st, lv), out = [];
+    ((gj && gj.features) || []).forEach(f => {
+        const q = f.properties || {}, L = +q.level;
+        if (!q.code || L !== lit || !f.geometry || !/Polygon/.test(f.geometry.type)) return;
+        const ring = f.geometry.type === 'Polygon' ? f.geometry.coordinates[0] : f.geometry.coordinates[0][0], pts = ring.slice(0, -1);
+        const c = [pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length];
+        out.push({ type: 'Feature', geometry: { type: 'Point', coordinates: c }, properties: { code: q.code, z: lv.indexOf(L) * IND_FLOOR_H + IND_SLAB + 2.5 } });
+    });
+    return out;
+}
+// 在 Mapbox 地圖加代碼圖層 (圓標圖片＋白字；支援時用 symbol-z-offset 浮在該層上方)
+function indCodeLayer(m, src, id) {
+    if (!m.hasImage('ind-badge')) {
+        const S = 56, cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d');
+        x.beginPath(); x.arc(S / 2, S / 2, S / 2 - 3, 0, Math.PI * 2); x.fillStyle = '#2b2b2d'; x.fill(); x.lineWidth = 4; x.strokeStyle = '#fff'; x.stroke();
+        m.addImage('ind-badge', x.getImageData(0, 0, S, S), { pixelRatio: 2 });
+    }
+    m.addSource(src, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    const L = { id, type: 'symbol', source: src, slot: 'top',
+        layout: { 'icon-image': 'ind-badge', 'text-field': ['get', 'code'], 'text-size': 14, 'icon-allow-overlap': true, 'text-allow-overlap': true, 'icon-ignore-placement': true, 'text-ignore-placement': true },
+        paint: { 'text-color': '#ffffff', 'icon-emissive-strength': 1, 'text-emissive-strength': 1, 'symbol-z-offset': ['get', 'z'] } };
+    try { m.addLayer(L); } catch (e) { delete L.paint['symbol-z-offset']; try { m.addLayer(L); } catch (e2) {} }
+}
 // 導航路線經過 (或目的地在) 範圍附近的站才載入
 function indoorRefresh() {
     const m = Nav.map;
@@ -5481,6 +5514,7 @@ function indoorDraw() {
     const m = Nav.map, src = m && m.getSource('nav-indoor');
     if (!src) return;
     src.setData({ type: 'FeatureCollection', features: Indoor.on.flatMap(x => indoorFeatures(x.st, x.gj)) });
+    const cs = m.getSource('nav-indoor-code'); if (cs) cs.setData({ type: 'FeatureCollection', features: Indoor.on.flatMap(x => indCodeFeatures(x.st, x.gj)) });
     indoorUi();
 }
 // 畫面中心在某站範圍內 (放大到 15.5 以上)：右側樓層切換
@@ -5534,6 +5568,7 @@ function ind3dOpen(st) {
             m.addLayer({ id: 'ind3d-lit', type: 'fill-extrusion', source: 'ind3d', slot: 'middle', filter: ['get', 'lit'], paint: paint(0.92) });
             m.addLayer({ id: 'ind3d-dim', type: 'fill-extrusion', source: 'ind3d', slot: 'middle', filter: ['all', ['!', ['get', 'lit']], ['!', ['get', 'up']]], paint: paint(0.25) });
             m.addLayer({ id: 'ind3d-up', type: 'fill-extrusion', source: 'ind3d', slot: 'middle', filter: ['get', 'up'], paint: paint(0.08) });
+            indCodeLayer(m, 'ind3d-code', 'ind3d-code');
             ind3dDraw();
             $('ind3d-hint').textContent = '拖曳旋轉／縮放；右側切換樓層。地下層與各層依序疊在地面上 (示意)';
         });
@@ -5544,6 +5579,7 @@ function ind3dOpen(st) {
 function ind3dDraw() {
     const m = Ind3D.map, st = Ind3D.st, gj = Ind3D.gj; if (!m || !gj || !m.getSource('ind3d')) return;
     m.getSource('ind3d').setData({ type: 'FeatureCollection', features: indoorFeatures(st, gj) });
+    if (m.getSource('ind3d-code')) m.getSource('ind3d-code').setData({ type: 'FeatureCollection', features: indCodeFeatures(st, gj) });
     const lv = indLevels(gj), lit = indLit(st, lv), box = $('ind3d-ind');
     box.innerHTML = lv.slice().reverse().map(L => `<button data-lv="${L}" class="${L === lit ? 'on' : ''}">${esc(indLvName(st, L))}</button>`).join('');
     box.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { Indoor.lit.set(st.id, +b.dataset.lv); ind3dDraw(); });
@@ -5582,6 +5618,7 @@ function navLayers() {
     m.addLayer({ id: 'nav-indoor-lit', type: 'fill-extrusion', source: 'nav-indoor', slot: 'middle', filter: ['get', 'lit'], paint: indPaint(0.92) });
     m.addLayer({ id: 'nav-indoor-dim', type: 'fill-extrusion', source: 'nav-indoor', slot: 'middle', filter: ['all', ['!', ['get', 'lit']], ['!', ['get', 'up']]], paint: indPaint(0.25) });
     m.addLayer({ id: 'nav-indoor-up', type: 'fill-extrusion', source: 'nav-indoor', slot: 'middle', filter: ['get', 'up'], paint: indPaint(0.08) });
+    indCodeLayer(m, 'nav-indoor-code', 'nav-indoor-code');
     // 3D 公車 (主車不透明、附近其他車半透明)；點擊看路線
     ['nav-bus3d', 'nav-bus3d-dim'].forEach(id => m.addSource(id, { type: 'geojson', data: E }));
     const busPaint = op => ({ 'fill-extrusion-color': ['get', 'c'], 'fill-extrusion-base': ['get', 'b'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': op,
