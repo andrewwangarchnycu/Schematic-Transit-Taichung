@@ -86,9 +86,10 @@ main.full .blk h2 .back { margin-left: auto; font-size: 26px; font-weight: 700; 
 footer { display: flex; align-items: center; gap: 18px; padding: 0 40px; border-top: 4px solid var(--line); font-size: 24px; color: var(--mu); overflow: hidden; white-space: nowrap; }
 footer .lg { display: flex; flex-wrap: wrap; gap: 6px 18px; flex: 1; max-height: 104px; overflow: hidden; align-content: center; }
 footer .lg span { display: inline-flex; align-items: center; gap: 6px; color: #d4d4d8; }
-footer .src .nws { color: var(--soon); }
+footer .src .nws { color: var(--soon); overflow: hidden; white-space: nowrap; text-align: left; }
+footer .src .nws:empty { display: none; }
 footer .lg b { display: inline-grid; place-items: center; width: 38px; height: 38px; border: 3px solid var(--code); border-radius: 7px; font-family: "Roboto Condensed", sans-serif; font-size: 26px; color: var(--fg); box-sizing: border-box; }
-footer .src { text-align: right; line-height: 1.35; }
+footer .src { text-align: right; line-height: 1.22; flex: none; width: 840px; overflow: hidden; }   /* 固定寬度：公告再長也不擠壓左邊的站牌代號 */
 #set { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: none; place-items: center; z-index: 9; font-family: "Noto Sans TC", sans-serif; }
 #set.on { display: grid; }
 #set .box { background: #1c1c1f; color: #eee; border-radius: 16px; padding: 24px 28px; width: min(560px, 92vw); font-size: 15px; line-height: 1.6; }
@@ -114,7 +115,7 @@ footer .src { text-align: right; line-height: 1.35; }
     <button id="b-set" type="button" title="設定 TDX 金鑰與更新頻率">⚙</button>
   </header>
   <main id="main"></main>
-  <footer><div class="lg" id="legend"></div><div class="src" id="src"></div></footer>
+  <footer><div class="lg" id="legend"></div><div class="src" id="src"><div class="nws" id="nws"></div><div id="srct"></div></div></footer>
 </div>
 <div id="set"><div class="box">
   <h3>看板設定</h3>
@@ -190,7 +191,17 @@ const lmNames = (row, lang) => row.lms.map(k => (B.d.landmarks[k] || {})[lang] |
 //   下一班：有即時預估就用預估，並對到最接近的表定班次 (±20 分) → 差 2 分以上標早到／遲到
 //   後續班次：表定時刻 (班距發車沒有逐班時刻的路線不列，改標班距)
 const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
-const dayType = () => { const w = new Date().getDay(); return w === 6 ? 'sat' : w === 0 ? 'sun' : 'wd'; };
+const dayTypeOf = w => w === 6 ? 'sat' : w === 0 ? 'sun' : 'wd';
+const dayType = () => dayTypeOf(new Date().getDay());
+// 今日班次加上跨午夜的夜間班次 (例 326：0:17–4:52)
+//   晚上 6 點後：接上明天凌晨 4 點前的班次 (照明天的日型)，記成 24:xx
+//   凌晨 4 點前：接回前一天寫成 24:xx 的班次 (照前一天的日型)
+function nightTimes(o) {
+    const w = new Date().getDay(), nm = nowMin(), t = (o[dayTypeOf(w)] || []).slice();
+    if (nm >= 18 * 60) (o[dayTypeOf((w + 1) % 7)] || []).filter(m => m < 240).forEach(m => t.push(m + 1440));
+    if (nm < 240) (o[dayTypeOf((w + 6) % 7)] || []).filter(m => m >= 1440).forEach(m => t.push(m - 1440));
+    return [...new Set(t)].sort((a, b) => a - b);
+}
 const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60; };
 const msOfMin = m => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() + m * 60000; };
 // 今日班次：有每日營運時刻表時和平常表定比對 → cancel (平常有、今日沒有＝取消)、add (今日加開)、re (改點：取消與加開相差 15 分內視為同一班改時間)
@@ -198,10 +209,12 @@ const msOfMin = m => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.ge
 const TOL = 4;
 function ttOf(row) {
     const key = `${row.sub}|${row.dir}|${row.uid}`, o = B.tt && B.tt.times[key];
-    const base = o ? { times: o[dayType()] || [], hw: (o.hw && o.hw[dayType()]) || [], off: o.off } : { times: [], hw: [], off: undefined };
-    const dl = B.daily && B.daily.date === todayKey() && B.daily.map[key];
-    if (!dl) return base;
+    const base = o ? { times: nightTimes(o), hw: (o.hw && o.hw[dayType()]) || [], off: o.off } : { times: [], hw: [], off: undefined };
+    const raw = B.daily && B.daily.date === todayKey() && B.daily.map[key];
+    if (!raw) return base;
     const near = (arr, m) => arr.some(x => Math.abs(x - m) <= TOL);
+    // 每日表凌晨 00:xx：平常表定寫成 24:xx (前一天營運的延續) 就照那樣算
+    const dl = raw.map(m => m < 180 && near(base.times, m + 1440) ? m + 1440 : m).sort((a, b) => a - b);
     let cancel = base.times.filter(m => !near(dl, m)), add = dl.filter(m => !near(base.times, m));
     if (!base.times.length || cancel.length > base.times.length * 0.2 || add.length > dl.length * 0.2) return base;
     const re = new Map();
@@ -312,7 +325,7 @@ function render() {
 }
 // 跑馬燈：文字寬度超過欄位時捲動 (速度約每秒 90px，含前後停留)
 function marquee(root = document) {
-    root.querySelectorAll('.dst .z, .dst .e, .dst .r').forEach(el => {
+    root.querySelectorAll('.dst .z, .dst .e, .dst .r, #nws').forEach(el => {
         let inn = el.querySelector(':scope > .in:not(.cp)');
         if (!inn) { inn = document.createElement('span'); inn.className = 'in'; while (el.firstChild) inn.appendChild(el.firstChild); el.appendChild(inn); delete el.dataset.mk; }
         const key = inn.textContent + '|' + el.clientWidth;
@@ -333,7 +346,7 @@ function marquee(root = document) {
 }
 // ---------- 多國語言輪流 (每 5 秒，全畫面同步) ----------
 function langTick(adv = true) {
-    if (adv) { B.li = (B.li + 1) % B.d.langs.length; foot(); }
+    if (adv) B.li = (B.li + 1) % B.d.langs.length;
     const lg = B.d.langs[B.li];
     $('ttl-r').textContent = `${B.d.station[lg]} · ${LANG_NAME[lg]}`;
     document.querySelectorAll('[data-ml]').forEach(e => { const m = JSON.parse(e.dataset.ml); e.textContent = m[lg] || ''; });
@@ -409,11 +422,10 @@ async function refresh() {
 // ---------- 每日營運時刻表 (每天 1 次，路線分批查；只留本看板各站牌的今日時刻，存本機) ----------
 //   每班先找本站時刻；只有起站發車時刻的班次用「起站到本站分鐘數」(時刻表產生器算好) 換算
 //   某方向有任何一班換算不了就整個方向不用 (照平常表定，不判斷取消)
-// 凌晨 3 點前＝當天營運的延續 (每日表寫 00:11，平常表定寫 24:11)
-const hmMin = s => { const m = /^(\d+):(\d+)/.exec(s || ''); if (!m) return NaN; const v = +m[1] * 60 + +m[2]; return v < 180 ? v + 1440 : v; };
+const hmMin = s => { const m = /^(\d+):(\d+)/.exec(s || ''); return m ? +m[1] * 60 + +m[2] : NaN; };
 async function loadDaily(t) {
     const day = todayKey();
-    B.daily = B.daily || LS.get('board_daily_' + SID);
+    B.daily = B.daily || LS.get('board_daily2_' + SID);
     if (B.daily && B.daily.date === day) return;
     if (B.dailyTry && Date.now() - B.dailyTry < 30 * 60000) return;   // 失敗後 30 分鐘再試
     B.dailyTry = Date.now();
@@ -444,7 +456,7 @@ async function loadDaily(t) {
         });
     }
     B.daily = { date: day, map };
-    LS.set('board_daily_' + SID, B.daily);
+    LS.set('board_daily2_' + SID, B.daily);
 }
 // ---------- 營運公告 (每 3 小時 1 次)：進行中、內容提到本看板路線的公告 → 路線號碼加 ⚠，標題在頁尾輪流顯示 ----------
 async function loadNews(t) {
@@ -473,7 +485,10 @@ function newsOf(route) {
 function foot() {
     const at = B.at ? new Date(B.at) : null;
     const nw = B.d ? [...new Set(B.d.groups.flatMap(g => g.rows.map(r => r.route)))].flatMap(newsOf) : [], nt = [...new Set(nw.map(n => n.t))];
-    $('src').innerHTML = `${B.err ? `<span style="color:#ff6961">${esc(B.err)}</span><br>` : ''}${nt.length ? `<span class="nws">⚠ 營運公告 ${nt.length} 則：${esc(nt[(B.li || 0) % nt.length])}</span><br>` : ''}即時資料：TDX 運輸資料流通服務${at ? ` · ${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())} 更新` : keyOf() ? ' · 載入中' : ' · 未設定金鑰'}<br>景點外語名稱依臺中觀光旅遊網、交通部觀光署核對；泰文與非景點地名為草稿`;
+    // 營運公告：單行跑馬燈 (全部標題串在一起)；內容沒變就不重設，捲動不中斷
+    const nwTxt = nt.length ? `⚠ 營運公告 ${nt.length} 則：${nt.map(x => x.replace(/\s+/g, ' ').trim()).join('　｜　')}` : '';
+    if ($('nws').dataset.txt !== nwTxt) { $('nws').dataset.txt = nwTxt; $('nws').textContent = nwTxt; delete $('nws').dataset.mk; marquee($('src')); }
+    $('srct').innerHTML = `${B.err ? `<span style="color:#ff6961">${esc(B.err)}</span><br>` : ''}即時資料：TDX 運輸資料流通服務${at ? ` · ${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())} 更新` : keyOf() ? ' · 載入中' : ' · 未設定金鑰'}<br>景點外語名稱依臺中觀光旅遊網、交通部觀光署核對；泰文與非景點地名為草稿`;
 }
 // 方向輪播 (全螢幕單一方向時暫停)
 function rotate() { clearInterval(B.rotT); if (paused()) { clearTimeout(B.fullT); return; } B.rotT = setInterval(() => { if (B.full || document.hidden) return; B.pg = (B.pg + 1) % PAGES.length; build(); }, cfg().rot * 1000); }
