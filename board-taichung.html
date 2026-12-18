@@ -18,18 +18,21 @@ header .ttl small { font-size: 40px; font-weight: 700; color: var(--mu); margin-
 header .rot { font-size: 34px; color: var(--mu); min-width: 520px; }
 header .sp { flex: 1; }
 header .pg { display: flex; gap: 10px; align-items: center; }
-header .pg span { font-family: "Roboto Condensed", sans-serif; font-size: 30px; font-weight: 700; color: #6e6e76; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; border: 3px solid #2c2c31; }
+header .pg span { font-family: "Roboto Condensed", sans-serif; font-size: 30px; font-weight: 700; color: #6e6e76; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; border: 3px solid #2c2c31; cursor: pointer; }
+header .pg span:hover { border-color: #55555c; }
 header .pg span.on { color: #fff; background: #2c2c31; border-color: #55555c; }
-header .clock { font-family: "Roboto Condensed", sans-serif; font-size: 96px; font-weight: 700; letter-spacing: 2px; }
+header .clock { font-family: "Roboto Condensed", sans-serif; font-size: 96px; font-weight: 700; letter-spacing: 2px; font-variant-numeric: tabular-nums; }
+header .clock small { font-size: 60px; color: var(--mu); margin-left: 6px; }
 header .date { font-size: 32px; color: var(--mu); text-align: right; line-height: 1.3; white-space: nowrap; }
 header .ttl { white-space: nowrap; cursor: pointer; }
 header button { background: #1c1c1f; color: var(--mu); border: 2px solid #333; border-radius: 16px; font-size: 30px; padding: 10px 22px; cursor: pointer; }
 main { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; padding: 24px 40px; min-height: 0; }
 .col { display: flex; flex-direction: column; gap: 24px; min-height: 0; }
-.blk { display: flex; flex-direction: column; min-height: 0; border: 3px solid var(--c); border-radius: 10px; overflow: hidden; background: #111113; }
-.blk h2 { margin: 0; background: var(--c); color: #fff; padding: 10px 22px 8px; font-size: 44px; font-weight: 900; line-height: 1.15; display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; }
+.blk { display: flex; flex-direction: column; min-height: 0; min-width: 0; border: 3px solid var(--c); border-radius: 10px; overflow: hidden; background: #111113; }
+.blk h2 { margin: 0; background: var(--c); color: #fff; padding: 10px 22px 8px; font-size: 44px; font-weight: 900; line-height: 1.15; display: flex; align-items: baseline; gap: 18px; white-space: nowrap; overflow: hidden; }
 .blk h2 .en { font-size: 28px; font-weight: 700; opacity: .92; }
-.blk h2 .rl { font-size: 26px; font-weight: 600; opacity: .85; }
+.blk h2 .en { flex-shrink: 0; }
+.blk h2 .rl { font-size: 26px; font-weight: 600; opacity: .85; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .blk h2::before { content: ''; width: 26px; height: 26px; background: #fff; display: inline-block; margin-right: 4px; align-self: center; }
 .rows { flex: 1; min-height: 0; overflow: hidden; }
 .row { display: grid; grid-template-columns: 46px 1fr 168px 190px 96px; align-items: center; gap: 14px; height: 116px; padding: 0 16px 0 10px; border-bottom: 2px solid var(--line); }
@@ -59,15 +62,17 @@ main { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; padding:
 @keyframes blink { to { visibility: hidden; } }
 .cd { width: 84px; height: 84px; border: 5px solid var(--code); border-radius: 12px; display: grid; place-items: center; font-family: "Roboto Condensed", sans-serif; font-size: 58px; font-weight: 700; box-sizing: border-box; }
 .empty { padding: 30px; font-size: 30px; color: var(--mu); }
-/* 顯示不下的文字：跑馬燈 (停留→捲到底→停留→回頭)；--mq＝要捲的距離 */
+/* 顯示不下的文字：跑馬燈 (無限巡迴：文字後接一份複本，等速往左捲一輪剛好接回起點)；--mq＝一輪的距離 */
 .mq { text-overflow: clip !important; }
+.dst .in.cp { display: none; }
 .mq > .in { display: inline-block; animation: mq var(--t, 8s) linear infinite; }
-@keyframes mq { 0%, 18% { transform: translateX(0); } 82%, 100% { transform: translateX(calc(-1 * var(--mq))); } }
+.mq > .in.cp { display: inline-block; margin-left: 80px; }
+@keyframes mq { from { transform: translateX(0); } to { transform: translateX(calc(-1 * var(--mq))); } }
 .blk { cursor: pointer; }
 /* 單一方向全螢幕：列分兩欄 */
 main.full { grid-template-columns: 1fr; }
-main.two { grid-template-columns: 1fr 1fr; }
-main.full .rows, main.two .rows { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 116px; column-gap: 28px; align-content: start; }
+main.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+main.full .rows, main.two .rows { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-rows: 116px; column-gap: 28px; align-content: start; }
 main.full .blk h2 .back { margin-left: auto; font-size: 26px; font-weight: 700; opacity: .9; }
 footer { display: flex; align-items: center; gap: 18px; padding: 0 40px; border-top: 4px solid var(--line); font-size: 24px; color: var(--mu); overflow: hidden; white-space: nowrap; }
 footer .lg { display: flex; flex-wrap: wrap; gap: 6px 18px; flex: 1; max-height: 104px; overflow: hidden; align-content: center; }
@@ -84,6 +89,24 @@ footer .src { text-align: right; line-height: 1.35; }
 #set button { padding: 8px 16px; border-radius: 8px; border: 0; background: #0a84ff; color: #fff; font-size: 15px; cursor: pointer; }
 #set button.g { background: #3a3a3c; }
 #set .hint { color: #999; font-size: 13px; }
+/* 站牌位置地圖 (另開一層，不動看板版面；放在縮放舞台外，滑鼠座標才正確) */
+#mapv { position: fixed; inset: 0; z-index: 8; background: #000; display: none; font-family: "Noto Sans TC", sans-serif; }
+#mapv.on { display: block; }
+#map { position: absolute; inset: 0; }
+#mapv .mtop { position: absolute; top: 14px; left: 14px; right: 14px; display: flex; align-items: center; gap: 14px; pointer-events: none; }
+#mapv .mtop b { font-size: 24px; color: #fff; text-shadow: 0 1px 6px #000; }
+#mapv .mtop span { font-size: 16px; color: #bbb; text-shadow: 0 1px 6px #000; flex: 1; }
+#mapv .mtop button { pointer-events: auto; padding: 8px 16px; border-radius: 10px; border: 1px solid #444; background: rgba(28,28,31,.92); color: #eee; font-size: 16px; cursor: pointer; }
+#map-msg { position: absolute; inset: 0; display: none; place-items: center; color: #ccc; font-size: 18px; text-align: center; padding: 24px; line-height: 1.7; }
+#map-msg.on { display: grid; }
+.mk { width: 34px; height: 34px; border: 3px solid var(--code); border-radius: 8px; background: rgba(10,10,11,.92); color: #fff; display: grid; place-items: center; font: 700 22px "Roboto Condensed", sans-serif; box-sizing: border-box; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
+.mk:hover { transform: scale(1.15); }
+.mapboxgl-popup-content { background: #1c1c1f; color: #eee; border-radius: 10px; padding: 10px 12px; font-family: "Noto Sans TC", sans-serif; max-width: 300px; }
+.mapboxgl-popup-tip { border-top-color: #1c1c1f !important; border-bottom-color: #1c1c1f !important; }
+.mpop h4 { margin: 0 0 6px; font-size: 15px; display: flex; gap: 8px; align-items: center; }
+.mpop h4 i { font-style: normal; display: inline-grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--code); border-radius: 5px; font: 700 15px "Roboto Condensed", sans-serif; }
+.mpop .rs { display: flex; flex-wrap: wrap; gap: 4px; }
+.mpop .rs span { padding: 1px 6px; border-radius: 4px; font: 700 13px "Roboto Condensed", sans-serif; color: #fff; }
 </style>
 </head>
 <body>
@@ -95,6 +118,7 @@ footer .src { text-align: right; line-height: 1.35; }
     <div class="pg" id="pg"></div>
     <div class="date" id="date"></div>
     <div class="clock" id="clock">--:--</div>
+    <button id="b-map" type="button" title="站牌位置地圖 (3D)">🗺</button>
     <button id="b-set" type="button" title="設定 TDX 金鑰與更新頻率">⚙</button>
   </header>
   <main id="main"></main>
@@ -107,9 +131,14 @@ footer .src { text-align: right; line-height: 1.35; }
   <label>Client Secret</label><input id="k-sec" type="password" autocomplete="off">
   <label>方向輪播 (每頁 2 個方向)</label><select id="k-rot"><option value="10">每 10 秒</option><option value="15">每 15 秒</option><option value="20">每 20 秒</option><option value="30">每 30 秒</option><option value="45">每 45 秒</option><option value="60">每 60 秒</option></select>
   <label>更新頻率</label><select id="k-int"><option value="60">每 1 分鐘</option><option value="120">每 2 分鐘</option><option value="180">每 3 分鐘</option><option value="300">每 5 分鐘</option></select>
+  <label>Mapbox access token (站牌地圖用，可留空)</label><input id="k-mb" type="password" autocomplete="off" placeholder="pk.…">
+  <div class="hint">留空時沿用查詢網頁 (同網域) 設定過的 Mapbox token。建議在 Mapbox 帳號限制可用網址。</div>
   <div class="hint">每次更新 2 次 API (市區公車＋國道／公路客運)；聯營路線的業者對照 (公車動態) 每 30 分鐘 1 次；客運路線起訖每天 1 次。每 2 分鐘更新約每天 1,500 次。</div>
   <div class="btns"><button class="g" id="k-clear" type="button">清除金鑰</button><button class="g" id="k-x" type="button">關閉</button><button id="k-ok" type="button">儲存</button></div>
 </div></div>
+<div id="mapv"><div id="map"></div><div id="map-msg"></div>
+  <div class="mtop"><b id="map-t"></b><span>站牌位置 · Stop Locations — 拖曳移動、右鍵／雙指旋轉傾斜</span><button id="map-x" type="button">✕ 關閉 Close</button></div>
+</div>
 <script src="tdx-key.local.js" onerror="void 0"></script>
 <script>
 // ---------- 縮放 ----------
@@ -154,7 +183,7 @@ function build() {
         });
         main.appendChild(c);
     });
-    $('pg').innerHTML = B.full ? '' : PAGES.map((p, i) => `<span class="${i === B.pg ? 'on' : ''}" title="${esc(p.map(id => grpOf(id).name.zh).join('／'))}">${i + 1}</span>`).join('');
+    $('pg').innerHTML = B.full ? '' : PAGES.map((p, i) => `<span data-i="${i}" class="${i === B.pg ? 'on' : ''}" title="${esc(p.map(id => grpOf(id).name.zh).join('／'))}">${i + 1}</span>`).join('');
     $('ttl').innerHTML = `${esc(d.station.zh)} 轉乘資訊<small>${esc(d.station.en)} · Transfer Information</small>`;
     $('legend').innerHTML = Object.entries(d.boards).sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => `<span><b>${k}</b>${esc(v.name.replace(/^臺中車站\((.*)\)$/, '$1').replace(/^臺中轉運中心\((.*)\)$/, '轉運中心 $1'))}</span>`).join('')
         + (d.coach && d.coach.codes === 'taichung' ? '<span><b>E</b>轉運中心 E 月台 (客運)</span><span><b>H</b>轉運中心 H 月台 (客運)</span>' : '');
@@ -244,13 +273,13 @@ function render() {
             html = list.length ? list.map(coachHtml).join('') : `<div class="empty">${keyOf() ? (B.at ? '目前沒有客運班次資料' : '載入中…') : '請按右上 ⚙ 輸入 TDX 金鑰以顯示即時資訊'}</div>`;
         } else {
             const g = B.d.groups.find(x => x.id === b.dataset.g);
-            // 先列各路線的下一班 (依時間)；畫面還有空位時，依時間補上這些路線的後續班次
+            // 每條路線的下一班一定列出；畫面還有空位時補上後續班次；整份清單再依時間先後排列
             const all = g.rows.map(r => ({ r, ts: tripsOf(r) }));
             const byTime = (a, c) => a.n.t - c.n.t || a.r.sub.localeCompare(c.r.sub, 'zh-Hant', { numeric: true });
             let first = all.map(x => ({ r: x.r, n: x.ts[0] })).sort(byTime);
             if (B.at || B.tt) { const live = first.filter(x => x.n.t !== Infinity); if (live.length) first = live; }   // 今日已無班次的不佔位
             const more = first.length < cap ? all.flatMap(x => x.ts.slice(1).map(n => ({ r: x.r, n }))).filter(x => x.n.t !== Infinity).sort(byTime) : [];
-            html = first.concat(more).slice(0, cap).map(x => rowHtml(g, x.r, x.n)).join('');
+            html = first.concat(more).slice(0, cap).sort(byTime).map(x => rowHtml(g, x.r, x.n)).join('');
         }
         box.innerHTML = html;
     });
@@ -259,11 +288,22 @@ function render() {
 // 跑馬燈：文字寬度超過欄位時捲動 (速度約每秒 90px，含前後停留)
 function marquee(root = document) {
     root.querySelectorAll('.dst .z, .dst .e, .dst .r').forEach(el => {
-        let inn = el.querySelector(':scope > .in');
-        if (!inn) { inn = document.createElement('span'); inn.className = 'in'; while (el.firstChild) inn.appendChild(el.firstChild); el.appendChild(inn); }
+        let inn = el.querySelector(':scope > .in:not(.cp)');
+        if (!inn) { inn = document.createElement('span'); inn.className = 'in'; while (el.firstChild) inn.appendChild(el.firstChild); el.appendChild(inn); delete el.dataset.mk; }
+        const key = inn.textContent + '|' + el.clientWidth;
+        if (el.dataset.mk === key) return;   // 內容沒變就不重來，捲動不中斷
+        el.dataset.mk = key;
+        el.querySelectorAll(':scope > .cp').forEach(x => x.remove());
         el.classList.remove('mq');
         const over = el.scrollWidth - el.clientWidth;   // 版面像素 (畫面整體有縮放，不能用 getBoundingClientRect)
-        if (over > 4) { el.classList.add('mq'); el.style.setProperty('--mq', over + 'px'); el.style.setProperty('--t', Math.max(6, over / 90 / 0.64) + 's'); }
+        if (over > 4) {
+            const cp = inn.cloneNode(true); cp.classList.add('cp'); cp.setAttribute('aria-hidden', 'true');
+            cp.querySelectorAll('[data-ml],[data-lm]').forEach(x => { delete x.dataset.ml; delete x.dataset.lm; });
+            el.appendChild(cp);
+            const d = inn.offsetWidth + 80;   // 一輪：本文寬度＋間隔，每秒約 90px
+            el.style.setProperty('--mq', d + 'px'); el.style.setProperty('--t', Math.max(4, d / 90) + 's');
+            el.classList.add('mq');
+        }
     });
 }
 // ---------- 多國語言輪流 (每 5 秒，全畫面同步) ----------
@@ -278,7 +318,7 @@ function langTick(adv = true) {
 // ---------- 時鐘 ----------
 const WD = '日一二三四五六';
 function tick() {
-    const d = new Date(); $('clock').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    const d = new Date(); $('clock').innerHTML = `${pad(d.getHours())}:${pad(d.getMinutes())}<small>:${pad(d.getSeconds())}</small>`;
     $('date').innerHTML = `${d.getMonth() + 1}/${d.getDate()} (${WD[d.getDay()]})<br>${d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`;
 }
 // ---------- TDX ----------
@@ -342,10 +382,66 @@ function foot() {
 function rotate() { clearInterval(B.rotT); B.rotT = setInterval(() => { if (B.full || document.hidden) return; B.pg = (B.pg + 1) % PAGES.length; build(); }, (cfg().rot || 20) * 1000); }
 function schedule() { clearInterval(B.timer); B.timer = setInterval(() => { if (!document.hidden) refresh(); }, (cfg().int || 120) * 1000); }
 // ---------- 設定 ----------
-$('b-set').onclick = () => { const c = cfg(); $('k-id').value = c.id; $('k-sec').value = c.secret; $('k-int').value = String(c.int); $('k-rot').value = String(c.rot); $('set').classList.add('on'); };
+// ---------- 站牌位置地圖 (Mapbox dark、3D 建物，可拖曳旋轉；閒置時緩慢環繞，2 分鐘沒操作自動關閉) ----------
+const GL = 'https://api.mapbox.com/mapbox-gl-js/v3.9.4/';
+const MV = { map: null, glP: null, last: 0, raf: 0 };
+const mbToken = () => cfg().mb || (LS.get('txg_basemap') || {}).token || '';
+const loadGL = () => window.mapboxgl ? Promise.resolve() : MV.glP || (MV.glP = new Promise((ok, no) => {
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = GL + 'mapbox-gl.css'; document.head.appendChild(l);
+    const s = document.createElement('script'); s.src = GL + 'mapbox-gl.js'; s.onload = ok; s.onerror = () => { MV.glP = null; no(new Error('地圖元件載入失敗')); }; document.head.appendChild(s);
+}));
+function mapMsg(t) { $('map-msg').innerHTML = t; $('map-msg').classList.toggle('on', !!t); }
+// 某站牌上車的路線 (依號碼排序，同號碼只列一次)
+function routesAt(code) {
+    const seen = new Map();
+    B.d.groups.forEach(g => g.rows.forEach(r => { if (r.code === code && !seen.has(r.sub)) seen.set(r.sub, noColor(g, r)); }));
+    return [...seen].sort((a, b) => a[0].localeCompare(b[0], 'zh-Hant', { numeric: true }));
+}
+function initMap() {
+    const pts = Object.entries(B.d.boards).filter(([, v]) => v.lat && v.lng);
+    const bb = new mapboxgl.LngLatBounds(); pts.forEach(([, v]) => bb.extend([v.lng, v.lat]));
+    mapboxgl.accessToken = mbToken();
+    const m = MV.map = new mapboxgl.Map({ container: 'map', style: 'mapbox://styles/mapbox/dark-v11', bounds: bb, fitBoundsOptions: { padding: 110, maxZoom: 18 }, pitch: 58, bearing: -20, antialias: true });
+    m.addControl(new mapboxgl.NavigationControl({ visualizePitch: true }), 'bottom-right');
+    m.on('style.load', () => {
+        const lbl = (m.getStyle().layers.find(l => l.type === 'symbol' && l.layout && l.layout['text-field']) || {}).id;
+        m.addLayer({ id: 'b3d', type: 'fill-extrusion', source: 'composite', 'source-layer': 'building', filter: ['==', 'extrude', 'true'], minzoom: 14,
+            paint: { 'fill-extrusion-color': '#30333b', 'fill-extrusion-height': ['get', 'height'], 'fill-extrusion-base': ['get', 'min_height'], 'fill-extrusion-opacity': 0.85 } }, lbl);
+    });
+    m.on('error', e => { if (e && e.error && /401|403|token/i.test(String(e.error.message || e.error.status))) mapMsg('Mapbox token 無效或沒有權限，請在 ⚙ 設定重新輸入。'); });
+    pts.forEach(([k, v]) => {
+        const el = document.createElement('div'); el.className = 'mk'; el.textContent = k; el.title = v.name;
+        const rs = routesAt(k);
+        const html = `<div class="mpop"><h4><i>${esc(k)}</i>${esc(v.name)}</h4><div class="rs">${rs.map(([n, c]) => `<span style="background:${esc(c)}">${esc(n)}</span>`).join('') || '<small>—</small>'}</div></div>`;
+        new mapboxgl.Marker({ element: el }).setLngLat([v.lng, v.lat]).setPopup(new mapboxgl.Popup({ offset: 22, closeButton: false, maxWidth: '320px' }).setHTML(html)).addTo(m);
+    });
+    ['mousedown', 'touchstart', 'wheel', 'keydown'].forEach(t => $('map').addEventListener(t, () => { MV.last = Date.now(); }, { passive: true }));
+}
+function orbit() {
+    if (!$('mapv').classList.contains('on')) { MV.raf = 0; return; }
+    const idle = Date.now() - MV.last;
+    if (idle > 120000) return closeMap();
+    if (MV.map && idle > 15000 && !MV.map.isMoving()) MV.map.setBearing(MV.map.getBearing() + 0.06);
+    MV.raf = requestAnimationFrame(orbit);
+}
+async function openMap() {
+    $('mapv').classList.add('on'); $('map-t').textContent = `${B.d.station.zh} ${B.d.station.en}`; MV.last = Date.now();
+    if (!mbToken()) return mapMsg('需要 Mapbox access token：請按右上 ⚙ 輸入 (只存在這台裝置)。');
+    mapMsg('');
+    try { await loadGL(); } catch (e) { return mapMsg(e.message); }
+    if (!MV.map) initMap(); else MV.map.resize();
+    if (!MV.raf) MV.raf = requestAnimationFrame(orbit);
+}
+function closeMap() { $('mapv').classList.remove('on'); cancelAnimationFrame(MV.raf); MV.raf = 0; }
+$('b-map').onclick = openMap;
+$('map-x').onclick = closeMap;
+addEventListener('keydown', e => { if (e.key === 'Escape') closeMap(); });
+// 點頁碼手動換頁，輪播計時重新開始
+$('pg').onclick = e => { const i = e.target.closest('[data-i]'); if (!i) return; B.pg = +i.dataset.i; build(); rotate(); };
+$('b-set').onclick = () => { const c = cfg(); $('k-id').value = c.id; $('k-sec').value = c.secret; $('k-int').value = String(c.int); $('k-rot').value = String(c.rot); $('k-mb').value = c.mb || ''; $('set').classList.add('on'); };
 $('k-x').onclick = () => $('set').classList.remove('on');
-$('k-ok').onclick = () => { LS.set('board_tdx', { id: $('k-id').value.trim(), secret: $('k-sec').value.trim(), int: +$('k-int').value, rot: +$('k-rot').value }); LS.set('board_tok', null); $('set').classList.remove('on'); schedule(); rotate(); refresh(); };
-$('k-clear').onclick = () => { LS.set('board_tdx', { int: cfg().int, rot: cfg().rot }); LS.set('board_tok', null); $('k-id').value = $('k-sec').value = ''; refresh(); };
+$('k-ok').onclick = () => { LS.set('board_tdx', { id: $('k-id').value.trim(), secret: $('k-sec').value.trim(), int: +$('k-int').value, rot: +$('k-rot').value, mb: $('k-mb').value.trim() }); LS.set('board_tok', null); $('set').classList.remove('on'); schedule(); rotate(); refresh(); };
+$('k-clear').onclick = () => { LS.set('board_tdx', { int: cfg().int, rot: cfg().rot, mb: cfg().mb }); LS.set('board_tok', null); $('k-id').value = $('k-sec').value = ''; refresh(); };
 // ---------- 啟動 ----------
 Promise.all([fetch(`data/board-${SID}.json`, { cache: 'no-cache' }).then(r => r.json()),
     fetch(`data/board-${SID}-times.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null)]).then(([d, tt]) => {

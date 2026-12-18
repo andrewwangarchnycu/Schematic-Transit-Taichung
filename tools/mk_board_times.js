@@ -14,6 +14,10 @@ board.groups.forEach(g => g.rows.forEach(r => { const k = `${r.sub}|${r.dir}|${r
 const port = 9400 + Math.floor(Math.random() * 400), prof = path.join(require('os').tmpdir(), 'mk_board_times_' + port);
 const url = 'file:///' + path.join(ROOT, 'taichung-query.html').replace(/\\/g, '/').replace(/ /g, '%20');
 const p = spawn(EDGE, ['--headless=new', '--allow-file-access-from-files', `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, '--host-resolver-rules=MAP tdx.transportdata.tw 127.0.0.1', 'about:blank'], { stdio: 'ignore' });
+// Windows 上 p.kill() 只關啟動程式，Edge 本體會留著；連同子程序整棵關掉
+const killEdge = () => { try { require('child_process').execSync(`taskkill /PID ${p.pid} /T /F`, { stdio: 'ignore' }); } catch (e) { p.kill(); } };
+// 用 DevTools 的 Browser.close 正常關閉整個 Edge (啟動程式會先結束，Edge 本體不在它底下)
+const closeEdge = async () => { try { const v = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); const b = new WebSocket(v.webSocketDebuggerUrl); await new Promise((r, j) => { b.onopen = r; b.onerror = j; }); b.send(JSON.stringify({ id: 1, method: 'Browser.close' })); await new Promise(r => setTimeout(r, 800)); } catch (e) {} killEdge(); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // 頁面內執行：Api 一律回空 (不連 TDX)；逐條路線載入靜態班表後算三種日型
 const JOB = rows => `(async () => {
@@ -56,5 +60,5 @@ const JOB = rows => `(async () => {
     fs.writeFileSync(path.join(ROOT, 'data', `board-${SID}-times.json`), JSON.stringify({ gen: new Date().toISOString(), src: '路線班表＋站間旅行時間推算 (網站靜態資料，未呼叫 API)', days: res.days, times: res.times }));
     const n = Object.values(res.times), empty = n.filter(o => !o.wd.length && !o.sat.length && !o.sun.length).length;
     console.log(`${n.length} 列 (${empty} 列三種日型都沒有時刻)；推算方式 ${JSON.stringify(res.kinds)} → data/board-${SID}-times.json`);
-    ws.close(); p.kill(); process.exit(0);
-})().catch(e => { console.error(e.message || e); p.kill(); process.exit(1); });
+    ws.close(); await closeEdge(); process.exit(0);
+})().catch(async e => { console.error(e.message || e); await closeEdge(); process.exit(1); });
