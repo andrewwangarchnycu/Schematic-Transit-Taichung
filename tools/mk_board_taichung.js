@@ -29,7 +29,10 @@ const OP_STYLE = {   // 簡稱、代表色、字色 (2026-12-18 使用者指定�
 
 // ---- 周邊站牌與乘車處代碼 ----
 const AREA = /臺中車站|臺中轉運中心|台中轉運中心|第一廣場|干城/;
-const inArea = s => SID === 'shuinan' ? dm(s, CTR) <= 500 : AREA.test(s.name) && dm(s, CTR) <= 600;
+// 範圍外但指定納入的站牌 (只給指定路線用)：水湳 23 路在 548 m 外的綠美圖(中科路) 上車
+const EXTRA = SID === 'shuinan' ? [{ name: '綠美圖(中科路)', routes: ['23'] }] : [];
+const extraOf = s => EXTRA.find(x => x.name === s.name && dm(s, CTR) <= 1000);
+const inArea = s => SID === 'shuinan' ? dm(s, CTR) <= 500 || !!extraOf(s) : AREA.test(s.name) && dm(s, CTR) <= 600;
 const boards = new Map();   // name|sid → { name, sid, lat, lng, uids, idx }
 STOPS.forEach(s => {
     if (!inArea(s)) return;
@@ -43,36 +46,39 @@ const list = [...boards.values()].sort((a, b) => dm(a, CTR) - dm(b, CTR));
 if (SID === 'taichung') list.forEach(b => { const f = Object.keys(FIXED).find(k => b.name.includes(k)); if (f) b.code = FIXED[f]; });
 list.filter(b => !b.code).forEach((b, i) => { b.code = LETTERS[i] || ('Z' + i); });
 const codeOfStop = new Map(); list.forEach(b => b.idx.forEach(i => codeOfStop.set(i, b.code)));
+const onlyOf = new Map(); STOPS.forEach(s => { const x = codeOfStop.has(s.i) && extraOf(s); if (x) onlyOf.set(s.i, x.routes); });
+const boardable = (si, R) => codeOfStop.has(si) && (!onlyOf.has(si) || onlyOf.get(si).includes(R.route));
 
 // ---- 景點與方向 ----
-const L = (zh, en, ja, ko, th, id, ms, vi, ok = false) => ({ zh, en, ja, ko, th, id, ms, vi, ok });
+// ok：已核對官方用字的語言 (臺中觀光旅遊網 en/ja/ko、觀光署越南站 vi；印尼、馬來觀光署網站沿用英文官方名)；其餘為草稿
+const L = (zh, en, ja, ko, th, id, ms, vi, ok = []) => ({ zh, en, ja, ko, th, id, ms, vi, ok });
 const LM = {
-    cityhall: { name: L('市政府', 'Taichung City Hall', '台中市政府', '타이중 시청', 'ศาลาว่าการเมืองไถจง', 'Balai Kota Taichung', 'Dewan Bandaraya Taichung', 'Tòa thị chính Đài Trung'), at: [24.16210, 120.64923], r: 500 },
-    opera: { name: L('歌劇院', 'National Taichung Theater', '台中国家歌劇院', '타이중 국가가극원', 'โรงละครแห่งชาติไถจง', 'Teater Nasional Taichung', 'Teater Kebangsaan Taichung', 'Nhà hát Quốc gia Đài Trung'), at: [24.16293, 120.64052], r: 500 },
+    cityhall: { name: L('市政府', 'Taichung City Hall', '台中市政府', '타이중시정부', 'ศาลาว่าการเมืองไถจง', 'Balai Kota Taichung', 'Dewan Bandaraya Taichung', 'Tòa thị chính Đài Trung', ['ja', 'ko']), at: [24.16210, 120.64923], r: 500 },
+    opera: { name: L('歌劇院', 'National Taichung Theater', '台中国立歌劇院', '타이중 국립 가극원', 'โรงละครแห่งชาติไถจง', 'National Taichung Theater', 'National Taichung Theater', 'Nhà hát Opera Đài Trung', ['en', 'ja', 'ko', 'vi', 'id', 'ms']), at: [24.16293, 120.64052], r: 500 },
     dept: { name: L('新光／遠百', 'Shin Kong Mitsukoshi / Far Eastern Dept. Store', '新光三越・遠東百貨', '신광미쓰코시 / 원동백화점', 'ห้างชินคงมิตสึโคชิ / ฟาร์อีสเทิร์น', 'Shin Kong Mitsukoshi / Far Eastern', 'Shin Kong Mitsukoshi / Far Eastern', 'Shin Kong Mitsukoshi / Far Eastern'), at: [24.16476, 120.64346], r: 500 },
-    maple: { name: L('朝馬／秋紅谷', 'Chaoma / Maple Garden', '朝馬・秋紅谷', '차오마 / 추홍구', 'เฉาหม่า / สวนเมเปิ้ล', 'Chaoma / Maple Garden', 'Chaoma / Maple Garden', 'Triều Mã / Vườn Phong Đỏ'), at: [24.16737, 120.63905], r: 500 },
+    maple: { name: L('朝馬／秋紅谷', 'Chaoma / Maple Garden', '朝馬・秋紅谷', '차오마 / 추홍구', 'เฉาหม่า / สวนเมเปิ้ล', 'Chaoma / Maple Garden', 'Chaoma / Maple Garden', 'Triều Mã / Vườn Phong Đỏ', ['ja', 'ko']), at: [24.16737, 120.63905], r: 500 },
     tunghai: { name: L('東海大學', 'Tunghai University', '東海大学', '둥하이대학교', 'มหาวิทยาลัยตงไห่', 'Universitas Tunghai', 'Universiti Tunghai', 'Đại học Đông Hải'), at: [24.17888, 120.60348], r: 600 },
     pu: { name: L('靜宜大學', 'Providence University', '静宜大学', '징이대학교', 'มหาวิทยาลัยพรอวิเดนซ์', 'Universitas Providence', 'Universiti Providence', 'Đại học Tĩnh Nghi'), at: [24.22720, 120.58067], r: 600 },
     shalu: { name: L('沙鹿', 'Shalu', '沙鹿', '사루', 'ซาลู่', 'Shalu', 'Shalu', 'Sa Lộc'), at: [24.23713, 120.55737], r: 800 },
     wuqi: { name: L('梧棲', 'Wuqi', '梧棲', '우치', 'อู๋ชี', 'Wuqi', 'Wuqi', 'Ngô Thê'), at: [24.25231, 120.53055], r: 800 },
-    nmns: { name: L('科博館', 'National Museum of Natural Science', '国立自然科学博物館', '국립자연과학박물관', 'พิพิธภัณฑ์วิทยาศาสตร์ธรรมชาติแห่งชาติ', 'Museum Nasional Ilmu Pengetahuan Alam', 'Muzium Sains Semula Jadi Kebangsaan', 'Bảo tàng Khoa học Tự nhiên Quốc gia'), at: [24.15729, 120.66656], r: 500 },
+    nmns: { name: L('科博館', 'National Museum of Natural Science', '国立自然科学博物館', '국립 자연과학 박물관', 'พิพิธภัณฑ์วิทยาศาสตร์ธรรมชาติแห่งชาติ', 'National Museum of Natural Science', 'National Museum of Natural Science', 'Bảo tàng Khoa học Tự nhiên', ['en', 'ja', 'ko', 'vi', 'id', 'ms']), at: [24.15729, 120.66656], r: 500 },
     civic: { name: L('市民廣場', 'Civic Square', '市民広場', '시민광장', 'ซีวิคสแควร์', 'Civic Square', 'Civic Square', 'Quảng trường Thị dân'), at: [24.14990, 120.66365], r: 500 },
-    greenway: { name: L('草悟道', 'Calligraphy Greenway', '草悟道', '차오우다오', 'ถนนคัลลิกราฟฟี่กรีนเวย์', 'Calligraphy Greenway', 'Calligraphy Greenway', 'Thảo Ngộ Đạo'), at: [24.15408, 120.66365], r: 500 },
-    shenji: { name: L('審計新村', 'Shen Ji New Village', '審計新村', '선지신촌', 'หมู่บ้านเฉินจี้', 'Shen Ji New Village', 'Shen Ji New Village', 'Làng mới Thẩm Kế'), at: [24.14400, 120.66250], r: 500 },
-    ntmofa: { name: L('國美館', 'National Taiwan Museum of Fine Arts', '国立台湾美術館', '국립대만미술관', 'พิพิธภัณฑ์ศิลปะแห่งชาติไต้หวัน', 'Museum Seni Rupa Nasional Taiwan', 'Muzium Seni Halus Kebangsaan Taiwan', 'Bảo tàng Mỹ thuật Quốc gia Đài Loan'), at: [24.14100, 120.66380], r: 500 },
-    gongyi: { name: L('公益路商圈', 'Gongyi Road', '公益路', '궁이로 상권', 'ย่านถนนกงอี้', 'Kawasan Jalan Gongyi', 'Kawasan Jalan Gongyi', 'Khu phố đường Công Ích'), at: [24.15190, 120.65100], r: 500 },
-    yizhong: { name: L('一中商圈', 'Yizhong Street', '一中街', '이중제 상권', 'ย่านอีจง', 'Yizhong Street', 'Yizhong Street', 'Phố Nhất Trung'), at: [24.14883, 120.68510], r: 500 },
-    fengchia: { name: L('逢甲夜市', 'Feng Chia Night Market', '逢甲夜市', '펑자 야시장', 'ตลาดกลางคืนฝงเจี่ย', 'Pasar Malam Feng Chia', 'Pasar Malam Feng Chia', 'Chợ đêm Phùng Giáp'), at: [24.17900, 120.64600], r: 500 },
-    rainbow: { name: L('彩虹眷村', 'Rainbow Village', '彩虹眷村', '무지개마을', 'หมู่บ้านสายรุ้ง', 'Desa Pelangi', 'Kampung Pelangi', 'Làng Cầu Vồng'), at: [24.13378, 120.60998], r: 600 },
-    hsr: { name: L('高鐵臺中站', 'THSR Taichung Station', '高鉄台中駅', '고속철도 타이중역', 'สถานีรถไฟความเร็วสูงไถจง', 'Stasiun THSR Taichung', 'Stesen THSR Taichung', 'Ga Đường sắt cao tốc Đài Trung'), at: [24.11007, 120.61400], r: 500 },
-    gaomei: { name: L('高美濕地', 'Gaomei Wetlands', '高美湿地', '가오메이 습지', 'พื้นที่ชุ่มน้ำเกาเหม่ย', 'Lahan Basah Gaomei', 'Tanah Bencah Gaomei', 'Đầm lầy Cao Mỹ'), at: [24.29927, 120.54721], r: 800 },
+    greenway: { name: L('草悟道', 'Calligraphy Greenway', '草悟道', '차오우따오', 'ถนนคัลลิกราฟฟี่กรีนเวย์', 'Calligraphy Greenway', 'Calligraphy Greenway', 'Con đường nghệ thuật Calligraphy', ['en', 'ja', 'ko', 'vi', 'id', 'ms']), at: [24.15408, 120.66365], r: 500 },
+    shenji: { name: L('審計新村', 'Shen Ji New Village', '審計新村', '선지신춘', 'หมู่บ้านเฉินจี้', 'Shen Ji New Village', 'Shen Ji New Village', 'Làng mới Thẩm Kế', ['en', 'ja', 'ko', 'id', 'ms']), at: [24.14400, 120.66250], r: 500 },
+    ntmofa: { name: L('國美館', 'National Taiwan Museum of Fine Arts', '国立台湾美術館', '국립타이완미술관', 'พิพิธภัณฑ์ศิลปะแห่งชาติไต้หวัน', 'National Taiwan Museum of Fine Arts', 'National Taiwan Museum of Fine Arts', 'Bảo tàng Mỹ thuật Quốc gia Đài Loan', ['en', 'ja', 'ko', 'id', 'ms']), at: [24.14100, 120.66380], r: 500 },
+    gongyi: { name: L('公益路商圈', 'Gongyi Rd. Food District', '公益路グルメ街', '궁이로 먹거리', 'ย่านถนนกงอี้', 'Gongyi Rd. Food District', 'Gongyi Rd. Food District', 'Khu phố đường Công Ích', ['en', 'ja', 'ko', 'id', 'ms']), at: [24.15190, 120.65100], r: 500 },
+    yizhong: { name: L('一中商圈', 'Yizhong Shopping District', '一中商圈', '이중가', 'ย่านอีจง', 'Yizhong Shopping District', 'Yizhong Shopping District', 'Phố Nhất Trung', ['en', 'ja', 'ko', 'id', 'ms']), at: [24.14883, 120.68510], r: 500 },
+    fengchia: { name: L('逢甲夜市', 'Fengchia Night Market', '逢甲観光夜市', '펑지아 관광 야시장', 'ตลาดกลางคืนฝงเจี่ย', 'Fengchia Night Market', 'Fengchia Night Market', 'Chợ đêm Phùng Giáp', ['en', 'ja', 'ko', 'vi', 'id', 'ms']), at: [24.17900, 120.64600], r: 500 },
+    rainbow: { name: L('彩虹眷村', 'Rainbow Village', '彩虹村', '무지개 마을', 'หมู่บ้านสายรุ้ง', 'Rainbow Village', 'Rainbow Village', 'Làng Cầu Vồng', ['en', 'ja', 'ko', 'vi', 'id', 'ms']), at: [24.13378, 120.60998], r: 600 },
+    hsr: { name: L('高鐵臺中站', 'THSR Taichung Station', '高鉄台中駅', '고속철도 타이중역', 'สถานีรถไฟความเร็วสูงไถจง', 'Stasiun THSR Taichung', 'Stesen THSR Taichung', 'Ga Đường sắt cao tốc Đài Trung', ['ja', 'ko']), at: [24.11007, 120.61400], r: 500 },
+    gaomei: { name: L('高美濕地', 'Gaomei Wetland', '高美湿地', '가오메이 습지', 'พื้นที่ชุ่มน้ำเกาเหม่ย', 'Gaomei Wetland', 'Gaomei Wetland', 'Đầm lầy Cao Mỹ', ['en', 'ja', 'ko', 'id', 'ms']), at: [24.29927, 120.54721], r: 800 },
     zhongqing: { name: L('中清路', 'Zhongqing Road', '中清路', '중칭로', 'ถนนจงชิง', 'Jalan Zhongqing', 'Jalan Zhongqing', 'Đường Trung Thanh'), at: [24.17370, 120.67059], r: 500 },
     shuinan: { name: L('水湳轉運中心', 'Shuinan Bus Station', '水湳バスターミナル', '수이난 환승센터', 'สถานีขนส่งสุ่ยหนาน', 'Terminal Shuinan', 'Terminal Shuinan', 'Bến xe Thủy Nam'), at: [24.19735, 120.65315], r: 500 },
-    ecopark: { name: L('經貿園區', 'Shuinan Trade & Economic Park', '水湳経貿園区', '수이난 경제무역단지', 'สวนเศรษฐกิจและการค้าสุ่ยหนาน', 'Taman Ekonomi Shuinan', 'Taman Ekonomi Shuinan', 'Khu Kinh tế Thương mại Thủy Nam'), at: [24.18567, 120.65373], r: 600 },
-    airport: { name: L('臺中國際機場', 'Taichung International Airport', '台中国際空港', '타이중 국제공항', 'ท่าอากาศยานนานาชาติไถจง', 'Bandara Internasional Taichung', 'Lapangan Terbang Antarabangsa Taichung', 'Sân bay Quốc tế Đài Trung'), at: [24.25301, 120.59915], r: 600 },
+    ecopark: { name: L('經貿園區', 'Taichung Central Park', '中央公園', '수이난 경제무역단지', 'สวนเศรษฐกิจและการค้าสุ่ยหนาน', 'Taichung Central Park', 'Taichung Central Park', 'Khu Kinh tế Thương mại Thủy Nam', ['en', 'ja', 'id', 'ms']), at: [24.18567, 120.65373], r: 600 },
+    airport: { name: L('臺中國際機場', 'Taichung International Airport', '台中国際空港', '타이중 국제공항', 'ท่าอากาศยานนานาชาติไถจง', 'Taichung International Airport', 'Taichung International Airport', 'Sân bay Quốc tế Đài Trung', ['en', 'ja', 'ko', 'id', 'ms']), at: [24.25301, 120.59915], r: 600 },
     dali: { name: L('大里', 'Dali', '大里', '다리', 'ต้าหลี่', 'Dali', 'Dali', 'Đại Lý'), at: [24.10060, 120.67783], r: 800 },
     wufeng: { name: L('霧峰', 'Wufeng', '霧峰', '우펑', 'อู้เฟิง', 'Wufeng', 'Wufeng', 'Vụ Phong'), at: [24.06203, 120.69945], r: 800 },
-    asia: { name: L('亞洲大學', 'Asia University', '亜洲大学', '아시아대학교', 'มหาวิทยาลัยเอเชีย', 'Universitas Asia', 'Universiti Asia', 'Đại học Á Châu'), at: [24.04740, 120.68681], r: 600 },
+    asia: { name: L('亞洲大學', 'Asia University', '亜洲大学', '아시아대학교', 'มหาวิทยาลัยเอเชีย', 'Asia University', 'Asia University', 'Đại học Á Châu', ['en', 'ja', 'ko', 'id', 'ms']), at: [24.04740, 120.68681], r: 600 },
     taiping: { name: L('太平', 'Taiping', '太平', '타이핑', 'ไท่ผิง', 'Taiping', 'Taiping', 'Thái Bình'), at: [24.12746, 120.71774], r: 800 },
     tcstation: { name: L('臺中車站', 'Taichung Station', '台中駅', '타이중역', 'สถานีไถจง', 'Stasiun Taichung', 'Stesen Taichung', 'Ga Đài Trung'), at: [24.13775, 120.68646], r: 400 },
     dajia: { name: L('大甲', 'Dajia', '大甲', '다자', 'ต้าเจี่ย', 'Dajia', 'Dajia', 'Đại Giáp'), at: [24.34425, 120.62729], r: 800 }
@@ -105,7 +111,7 @@ const GROUPS_SHUINAN = [
     { id: 'seventh', name: GROUPS.find(g => g.id === 'seventh').name, color: '#2b6fd6', lms: ['cityhall', 'opera', 'dept', 'maple'] },
     { id: 'fengchia', name: GROUPS.find(g => g.id === 'fengchia').name, color: '#c4398a', lms: ['fengchia'] },
     { id: 'coast', name: GROUPS.find(g => g.id === 'coast').name, color: '#1a8a8a', lms: ['tunghai', 'pu', 'shalu', 'wuqi', 'gaomei'] },
-    { id: 'museum', name: GROUPS.find(g => g.id === 'museum').name, color: '#2e9e5b', lms: ['nmns', 'civic', 'greenway', 'shenji', 'ntmofa', 'gongyi'] },
+    { id: 'museum', name: L('公益路・審計新村・美術館方向', 'Gongyi Rd. / Shen Ji New Village / Fine Arts Museum', '公益路・審計新村・美術館方面', '궁이로·선지신촌·미술관 방면', 'มุ่งหน้าถนนกงอี้ / หมู่บ้านเฉินจี้ / หอศิลป์', 'Arah Jalan Gongyi / Shen Ji / Museum Seni', 'Arah Jalan Gongyi / Shen Ji / Muzium Seni', 'Hướng đường Công Ích / Thẩm Kế / Bảo tàng Mỹ thuật'), color: '#2e9e5b', lms: ['gongyi', 'shenji', 'ntmofa'] },
     { id: 'airport', name: L('臺中國際機場方向', 'Taichung International Airport', '台中国際空港方面', '타이중 국제공항 방면', 'มุ่งหน้าท่าอากาศยานไถจง', 'Arah Bandara Taichung', 'Arah Lapangan Terbang Taichung', 'Hướng Sân bay Đài Trung'), color: '#d1453b', lms: ['airport'] },
     { id: 'south', name: GROUPS.find(g => g.id === 'south').name, color: '#7a52c7', lms: ['rainbow', 'hsr'] },
     { id: 'dali', name: GROUPS.find(g => g.id === 'dali').name, color: '#3f8f3a', lms: ['dali', 'wufeng', 'asia'] },
@@ -133,7 +139,7 @@ Object.entries(LM).forEach(([k, v]) => { out.landmarks[k] = v.name; });
     ROUTES.forEach(R => {
         if (RETIRED.has(R.route)) return;
         if (G.only3xx && !/^3\d\d/.test(R.sub)) return;
-        const i = R.seq.findIndex(si => codeOfStop.has(si)); if (i < 0) return;
+        const i = R.seq.findIndex(si => boardable(si, R)); if (i < 0) return;
         const hit = G.lms.filter(k => { const m = LM[k]; return R.seq.slice(i + 1).some(si => dm(STOPS[si], { lat: m.at[0], lng: m.at[1] }) <= m.r); });
         if (!hit.length) return;
         rows.push({ sub: R.sub, route: R.route, dir: R.dir, code: codeOfStop.get(R.seq[i]), uid: STOPS[R.seq[i]].uid,

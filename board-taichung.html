@@ -336,7 +336,7 @@ async function refresh() {
 }
 function foot() {
     const at = B.at ? new Date(B.at) : null;
-    $('src').innerHTML = `${B.err ? `<span style="color:#ff6961">${esc(B.err)}</span><br>` : ''}即時資料：TDX 運輸資料流通服務${at ? ` · ${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())} 更新` : keyOf() ? ' · 載入中' : ' · 未設定金鑰'}<br>多語名稱為草稿，待核對官方用字`;
+    $('src').innerHTML = `${B.err ? `<span style="color:#ff6961">${esc(B.err)}</span><br>` : ''}即時資料：TDX 運輸資料流通服務${at ? ` · ${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())} 更新` : keyOf() ? ' · 載入中' : ' · 未設定金鑰'}<br>景點外語名稱依臺中觀光旅遊網、交通部觀光署核對；泰文與非景點地名為草稿`;
 }
 // 方向輪播 (全螢幕單一方向時暫停)
 function rotate() { clearInterval(B.rotT); B.rotT = setInterval(() => { if (B.full || document.hidden) return; B.pg = (B.pg + 1) % PAGES.length; build(); }, (cfg().rot || 20) * 1000); }
