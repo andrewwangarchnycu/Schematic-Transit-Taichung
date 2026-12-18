@@ -38,7 +38,13 @@ const JOB = rows => `(async () => {
             // 班距 (班距發車路線沒有逐班時刻時，看板顯示「班距 X–Y 分」)：[[起, 迄, 最短, 最長] (分鐘)]
             const e = daySched(R.route, ds), x = e && e.subs && e.subs[r.sub] && e.subs[r.sub][r.dir];
             if (x && x.hw && x.hw.length) (o.hw = o.hw || {})[k] = x.hw.map(h => h.map(v => Math.round(v)));
+            // 起站到本站的分鐘數 (看板把每日營運時刻表只給起站發車時刻的班次換算成本站時刻)：同一天起站與本站班次數相同時取差的中位數
+            if (o.off === undefined && pos > 0) {
+                const t0 = (timesAt(R, 0, ds).times || []), t1 = o[k];
+                if (t0.length && t0.length === t1.length) { const d = t1.map((v, i) => v - t0[i]).sort((a, b) => a - b); const md = d[d.length >> 1]; if (md >= 0 && md < 240) o.off = Math.round(md); }
+            }
         });
+        if (o.off === undefined && pos === 0) o.off = 0;
         out[r.k] = o;
     });
     return JSON.stringify({ days: DAYS, kinds, times: out });

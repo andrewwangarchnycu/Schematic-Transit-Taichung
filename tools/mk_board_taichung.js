@@ -47,6 +47,9 @@ if (SID === 'taichung') list.forEach(b => { const f = Object.keys(FIXED).find(k 
 list.filter(b => !b.code).forEach((b, i) => { b.code = LETTERS[i] || ('Z' + i); });
 const codeOfStop = new Map(); list.forEach(b => b.idx.forEach(i => codeOfStop.set(i, b.code)));
 const onlyOf = new Map(); STOPS.forEach(s => { const x = codeOfStop.has(s.i) && extraOf(s); if (x) onlyOf.set(s.i, x.routes); });
+// 上車站優先序 (臺中車站)：臺中車站 A–D 月台 > 臺中轉運中心 > 臺中車站 (路名) > 第一廣場 > 干城站 > 其他
+const RANKS = SID === 'taichung' ? [/^臺中車站\([A-D]月台\)$/, /^(臺中|台中)轉運中心/, /^臺中車站/, /^第一廣場/, /^干城/] : [];
+const rankOf = name => { const r = RANKS.findIndex(re => re.test(name)); return r < 0 ? RANKS.length : r; };
 const boardable = (si, R) => codeOfStop.has(si) && (!onlyOf.has(si) || onlyOf.get(si).includes(R.route));
 
 // ---- 景點與方向 ----
@@ -127,7 +130,7 @@ const routeColor = (gid, sub) => {
 };
 const STN = SID === 'shuinan' ? L('水湳轉運中心', 'Shuinan Bus Station', '水湳バスターミナル', '수이난 환승센터', 'สถานีขนส่งสุ่ยหนาน', 'Terminal Shuinan', 'Terminal Shuinan', 'Bến xe Thủy Nam')
     : L('臺中車站', 'Taichung Station', '台中駅', '타이중역', 'สถานีไถจง', 'Stasiun Taichung', 'Stesen Taichung', 'Ga Đài Trung');
-const out = { gen: new Date().toISOString(), id: SID, station: STN,
+const out = { gen: new Date().toISOString(), id: SID, station: STN, ctr: CTR,
     // 客運：TDX 公路客運預估到站，站名含這些字的站；客運月台代碼規則 (臺中轉運中心依業者推定)
     coach: SID === 'shuinan' ? { names: ['水湳轉運中心', '國光客運水湳站'], codes: '' } : { names: ['臺中轉運中心', '台中轉運中心'], codes: 'taichung' },
     langs: ['ja', 'ko', 'th', 'id', 'ms', 'vi'], boards: {}, groups: [], landmarks: {}, ops: {} };
@@ -139,10 +142,12 @@ Object.entries(LM).forEach(([k, v]) => { out.landmarks[k] = v.name; });
     ROUTES.forEach(R => {
         if (RETIRED.has(R.route)) return;
         if (G.only3xx && !/^3\d\d/.test(R.sub)) return;
-        const i = R.seq.findIndex(si => boardable(si, R)); if (i < 0) return;
+        // 同一路線方向停多個範圍內站牌時，依上車優先序挑一個 (同序取先到的)
+        let i = -1; R.seq.forEach((si, j) => { if (boardable(si, R) && (i < 0 || rankOf(STOPS[si].name) < rankOf(STOPS[R.seq[i]].name))) i = j; });
+        if (i < 0) return;
         const hit = G.lms.filter(k => { const m = LM[k]; return R.seq.slice(i + 1).some(si => dm(STOPS[si], { lat: m.at[0], lng: m.at[1] }) <= m.r); });
         if (!hit.length) return;
-        rows.push({ sub: R.sub, route: R.route, dir: R.dir, code: codeOfStop.get(R.seq[i]), uid: STOPS[R.seq[i]].uid,
+        rows.push({ sub: R.sub, route: R.route, dir: R.dir, code: codeOfStop.get(R.seq[i]), uid: STOPS[R.seq[i]].uid, pos: i,
             to: STOPS[R.seq[R.seq.length - 1]].name, lms: hit, color: routeColor(G.id, R.sub), ops: OPS.subs[R.sub] || [] });
     });
     rows.sort((a, b) => a.sub.localeCompare(b.sub, 'zh-Hant', { numeric: true }) || a.dir - b.dir);

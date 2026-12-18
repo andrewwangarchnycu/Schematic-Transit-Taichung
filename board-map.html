@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>公車乘車處導覽 Bus Stop Information</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Roboto+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/v3.9.4/mapbox-gl.css">
+<style>
+/* 乘車處地圖：深灰外框＋淺灰地圖、白色道路、灰色建物；代號為深色方塊；繁體中文為主、英文為次 */
+:root { --frame: #4b4b4b; --land: #d6d5d0; --road: #fbfbfa; --bldg: #a4a39e; --tile: #4d3d35; --ink: #3c3c3a; --mu: #77766f; }
+html, body { margin: 0; height: 100%; background: var(--frame); font-family: "Noto Sans TC", sans-serif; color: #fff; overflow: hidden; }
+#app { position: absolute; inset: 0; display: grid; grid-template-rows: auto 1fr; }
+header { display: flex; align-items: center; gap: 14px; padding: 14px 22px 10px; }
+header .ic { width: 46px; height: 46px; border-radius: 8px; background: #fff; display: grid; place-items: center; flex: none; }
+header h1 { margin: 0; font-size: 32px; font-weight: 900; letter-spacing: 2px; line-height: 1.1; white-space: nowrap; }
+header h1 small { font-size: 24px; font-weight: 700; letter-spacing: 0; margin-left: 12px; }
+header .sub { font-size: 14px; font-weight: 700; opacity: .9; margin-top: 4px; white-space: nowrap; }
+header .sub small { font-size: 12px; margin-left: 8px; }
+header .sp { flex: 1; }
+header button { background: #5c5c5c; color: #fff; border: 1px solid #777; border-radius: 8px; padding: 8px 14px; font: 500 14px "Noto Sans TC", sans-serif; cursor: pointer; white-space: nowrap; }
+header button small { opacity: .8; margin-left: 6px; }
+#frame { position: relative; margin: 0 18px 18px; background: var(--land); overflow: hidden; border-radius: 2px; }
+#map { position: absolute; inset: 0; }
+/* 指北針：點擊回正北、俯視 */
+#cmp { position: absolute; left: 18px; top: 18px; width: 64px; height: 64px; border-radius: 50%; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.25); cursor: pointer; z-index: 2; }
+#cmp svg { width: 100%; height: 100%; transition: transform .1s linear; }
+/* 圖例 */
+#lg { position: absolute; left: 18px; bottom: 40px; z-index: 2; background: rgba(250,250,248,.96); color: var(--ink); border: 1px solid #b9b8b2; padding: 10px 12px; font-size: 13px; line-height: 1.35; max-height: calc(100% - 140px); overflow: auto; min-width: 190px; }
+#lg h4 { margin: 0 0 6px; font-size: 13px; font-weight: 700; }
+#lg h4 small { color: var(--mu); font-weight: 500; margin-left: 4px; }
+#lg .it { display: flex; align-items: center; gap: 8px; margin: 5px 0; }
+#lg .it .t { display: flex; flex-direction: column; }
+#lg .it .t small { color: var(--mu); font-size: 11px; }
+#lg .nt { color: var(--mu); font-size: 11px; margin-top: 6px; border-top: 1px solid #ddd; padding-top: 6px; }
+/* 乘車處代號 */
+.mks { display: grid; gap: 6px; }
+.mk { position: relative; width: 40px; height: 40px; cursor: pointer; }
+.cd { width: 40px; height: 40px; box-sizing: border-box; border-radius: 6px; background: var(--tile); color: #fff; border: 2px solid #fff; display: grid; place-items: center; font: 700 24px "Roboto Condensed", sans-serif; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+.mk:hover .cd, .mk.on .cd { background: #2b211c; transform: scale(1.1); }
+/* 車站名牌 */
+.stn { background: #3c3c3a; color: #fff; padding: 4px 10px 5px; border-radius: 3px; font-size: 16px; font-weight: 900; letter-spacing: 1px; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.3); pointer-events: none; text-align: center; line-height: 1.15; }
+.stn.side { position: absolute; }
+.stn.l { right: calc(100% + 12px); top: 50%; transform: translateY(-50%); }
+.stn.r { left: calc(100% + 12px); top: 50%; transform: translateY(-50%); }
+.stn.t { bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); }
+.stn.b { top: calc(100% + 10px); left: 50%; transform: translateX(-50%); }
+.stn small { display: block; font-size: 11px; font-weight: 700; letter-spacing: 0; opacity: .85; }
+/* 點代號：該乘車處路線 */
+.mapboxgl-popup-content { background: #fff; color: var(--ink); border-radius: 4px; padding: 12px 14px; font-family: "Noto Sans TC", sans-serif; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+.pp h3 { margin: 0 0 8px; display: flex; align-items: center; gap: 10px; font-size: 16px; line-height: 1.2; }
+.pp h3 .cd { width: 34px; height: 34px; font-size: 20px; flex: none; }
+.pp h3 small { display: block; font-size: 11px; color: var(--mu); font-weight: 500; }
+.pp .dr { margin: 8px 0 0; }
+.pp .dr > div { font-size: 12px; font-weight: 700; border-left: 4px solid var(--c); padding-left: 6px; line-height: 1.25; }
+.pp .dr > div small { color: var(--mu); font-weight: 500; margin-left: 4px; }
+.pp .rs { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 0 10px; }
+.pp { max-height: min(420px, 55vh); overflow: auto; }
+.pp .rs span { padding: 1px 6px; border-radius: 3px; font: 700 13px "Roboto Condensed", sans-serif; color: #fff; }
+#msg { position: absolute; inset: 0; z-index: 3; display: none; place-items: center; background: var(--land); color: var(--ink); text-align: center; font-size: 15px; line-height: 1.8; padding: 20px; }
+#msg.on { display: grid; }
+#msg input { width: min(420px, 80vw); padding: 8px 10px; border: 1px solid #aaa; border-radius: 6px; font-size: 14px; }
+#msg button { padding: 8px 18px; border: 0; border-radius: 6px; background: var(--tile); color: #fff; font-size: 14px; cursor: pointer; margin-top: 8px; }
+@media (max-width: 720px) {
+  header h1 { font-size: 22px; } header h1 small { display: block; margin: 2px 0 0; font-size: 14px; }
+  header .sub { display: none; } header button small { display: none; }
+  header { flex-wrap: wrap; gap: 8px 10px; padding: 10px 10px 8px; } header .sp { display: none; }
+  header button { padding: 5px 9px; font-size: 12px; }
+  #frame { margin: 0 8px 8px; } #lg { font-size: 12px; min-width: 0; max-width: 60%; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="ic"><svg width="34" height="34" viewBox="0 0 24 24"><path fill="#4b4b4b" d="M5 3h14a2 2 0 0 1 2 2v11a2 2 0 0 1-1 1.7V20a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H7v1a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-2.3A2 2 0 0 1 3 16V5a2 2 0 0 1 2-2Zm0 3v5h14V6H5Zm1.5 7.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm11 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z"/></svg></div>
+    <div>
+      <h1>公車乘車處導覽<small>Bus Stop Information</small></h1>
+      <div class="sub" id="sub"></div>
+    </div>
+    <div class="sp"></div>
+    <button id="b-stn" type="button"></button>
+    <button id="b-board" type="button">看板<small>Board</small></button>
+    <button id="b-key" type="button" title="Mapbox access token">⚙</button>
+  </header>
+  <div id="frame">
+    <div id="map"></div>
+    <div id="cmp" title="回到正北・俯視 North up"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#fff" stroke="#d0d0cc" stroke-width="2"/><path d="M32 9 39 34H25Z" fill="#c8312b"/><path d="M32 55 39 34H25Z" fill="#9a9a96"/><text x="32" y="22" text-anchor="middle" font-family="Roboto Condensed, sans-serif" font-size="11" font-weight="700" fill="#fff">N</text></svg></div>
+    <div id="lg"></div>
+    <div id="msg"></div>
+  </div>
+</div>
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.9.4/mapbox-gl.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const LS = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const SID = (new URLSearchParams(location.search).get('s') || 'taichung').replace(/[^a-z0-9-]/gi, '');
+const STATIONS = { taichung: ['臺中車站', 'Taichung Station'], shuinan: ['水湳轉運中心', 'Shuinan Bus Station'] };
+// Mapbox token：看板設定 (board_tdx.mb) 或查詢網頁設定過的 (txg_basemap.token)；只存在這台裝置
+const mbToken = () => (LS.get('board_tdx') || {}).mb || (LS.get('txg_basemap') || {}).token || '';
+// 路線號碼顏色 (與看板相同規則)
+const hueOf = c => { const m = /^#(..)(..)(..)$/.exec(c); if (!m) return 200; const [r, g, b] = m.slice(1).map(x => parseInt(x, 16) / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return 0; let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return (h * 60 + 360) % 360; };
+const noColor = (g, row) => { if (row.color) return row.color; let h = 0; for (const ch of row.sub) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return `hsl(${(hueOf(g.color) + (h % 50) - 25 + 360) % 360}, ${55 + h % 20}%, ${36 + (h >> 3) % 12}%)`; };
+// 站牌英文名 (車站內月台；其他站牌官方沒有英文名，只列中文)
+const stopEn = n => { let m; if ((m = /^臺中車站\((.+?)月台\)$/.exec(n))) return `Taichung Station Platform ${m[1]}`;
+    if ((m = /^臺中轉運中心\((.+?)月台\)$/.exec(n))) return `Taichung Transfer Center Platform ${m[1]}`; if (/^水湳轉運中心/.test(n)) return 'Shuinan Bus Station'; return ''; };
+
+let D = null, MAP = null;
+function header() {
+    const [zh, en] = STATIONS[SID] || STATIONS.taichung, other = SID === 'shuinan' ? 'taichung' : 'shuinan';
+    $('sub').innerHTML = `${esc(zh)} 乘車處地圖<small>${esc(en)} · Bus Stop Map</small>`;
+    $('b-stn').innerHTML = `${esc(STATIONS[other][0])}<small>${esc(STATIONS[other][1])}</small>`;
+    $('b-stn').onclick = () => { location.search = '?s=' + other; };
+    $('b-board').onclick = () => { location.href = 'board-taichung.html?s=' + SID; };
+    document.title = `${zh} 公車乘車處導覽 · ${en} Bus Stop Information`;
+}
+// 各乘車處：方向 → 路線
+function stopInfo(code) {
+    const dirs = [];
+    D.groups.forEach(g => {
+        const rs = new Map();
+        g.rows.forEach(r => { if (r.code !== code) return; if (!rs.has(r.sub)) rs.set(r.sub, noColor(g, r)); });
+        if (rs.size) dirs.push({ g, rs: [...rs].sort((a, b) => a[0].localeCompare(b[0], 'zh-Hant', { numeric: true })) });
+    });
+    return { dirs };
+}
+function legend() {
+    $('lg').innerHTML = `<h4>圖例<small>Legend</small></h4>
+        <div class="it"><div class="cd" style="width:28px;height:28px;font-size:16px">A</div><div class="t">乘車處代號<small>Bus stop code</small></div></div>
+        <div class="nt">點代號查看路線 · Tap a code for routes${D.coach && D.coach.codes === 'taichung' ? '<br>國道客運 E、H 月台在臺中轉運中心內<br>Intercity coaches: Platforms E, H (Transfer Center)' : ''}</div>`;
+}
+// 底圖改成淺灰、白色道路、灰色建物
+function restyle(m) {
+    const set = (id, k, v) => { try { m.setPaintProperty(id, k, v); } catch (e) {} };
+    const hide = id => { try { m.setLayoutProperty(id, 'visibility', 'none'); } catch (e) {} };
+    m.getStyle().layers.forEach(l => {
+        const id = l.id;
+        if (l.type === 'background') set(id, 'background-color', '#d6d5d0');
+        else if (l.type === 'fill') {
+            if (/water/.test(id)) set(id, 'fill-color', '#b9c5cb');
+            else if (/building/.test(id)) hide(id);
+            else if (/road|bridge|tunnel|pedestrian|path|aeroway/.test(id)) set(id, 'fill-color', '#fbfbfa');
+            else if (/park|landuse|national|pitch|landcover|wetland/.test(id)) { set(id, 'fill-color', '#cdcdc6'); set(id, 'fill-opacity', 0.7); }
+            else set(id, 'fill-color', '#d6d5d0');
+        } else if (l.type === 'line') {
+            if (/admin|boundary/.test(id)) hide(id);
+            else if (/water/.test(id)) set(id, 'line-color', '#b9c5cb');
+            else if (/rail/.test(id)) set(id, 'line-color', '#a3a29c');
+            else if (/case|casing/.test(id)) set(id, 'line-color', '#e2e1dc');
+            else if (/road|bridge|tunnel|street|path|steps|pedestrian|ferry|aeroway/.test(id)) set(id, 'line-color', '#fbfbfa');
+        } else if (l.type === 'symbol') {
+            if (/poi|transit|airport|natural|ferry/.test(id)) hide(id);
+            else { set(id, 'text-color', /road/.test(id) ? '#8a8983' : '#62615c'); set(id, 'text-halo-color', '#f3f2ee'); set(id, 'icon-opacity', 0); }
+        }
+    });
+    const lbl = (m.getStyle().layers.find(l => l.type === 'symbol' && l.layout && l.layout['text-field']) || {}).id;
+    m.addLayer({ id: 'b3d', type: 'fill-extrusion', source: 'composite', 'source-layer': 'building', filter: ['==', 'extrude', 'true'], minzoom: 14,
+        paint: { 'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'height'], 0], 0, '#b4b3ae', 60, '#8f8e89'],
+                 'fill-extrusion-height': ['get', 'height'], 'fill-extrusion-base': ['get', 'min_height'], 'fill-extrusion-opacity': 0.92, 'fill-extrusion-vertical-gradient': true } }, lbl);
+}
+function build() {
+    const pts = Object.entries(D.boards).filter(([, v]) => v.lat && v.lng);
+    const bb = new mapboxgl.LngLatBounds(); pts.forEach(([, v]) => bb.extend([v.lng, v.lat]));
+    mapboxgl.accessToken = mbToken();
+    const narrow = innerWidth < 720;
+    const pad = narrow ? { top: 90, left: 30, right: 70, bottom: 150 } : { top: 70, left: 300, right: 140, bottom: 50 };
+    const m = MAP = new mapboxgl.Map({ container: 'map', style: 'mapbox://styles/mapbox/light-v11', center: bb.getCenter(), zoom: 16, antialias: true,
+        localIdeographFontFamily: '"Noto Sans TC", sans-serif', attributionControl: true });
+    // 版面排好後再對準全部乘車處，並傾斜成立體
+    const home = (dur = 0) => { m.resize(); m.fitBounds(bb, { padding: pad, maxZoom: 18.2, duration: dur }); m.easeTo({ pitch: 45, duration: dur }); };
+    requestAnimationFrame(() => home());
+    m.addControl(new mapboxgl.NavigationControl({ showCompass: false }), 'bottom-right');
+    m.addControl(new mapboxgl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+    m.on('style.load', () => restyle(m));
+    m.on('error', e => { const s = String((e && e.error && (e.error.status || e.error.message)) || ''); if (/401|403|token/i.test(s)) askToken('Mapbox token 無效或沒有權限 · Invalid Mapbox token'); });
+    const cmp = $('cmp').querySelector('svg');
+    const sync = () => { cmp.style.transform = `rotate(${-m.getBearing()}deg)`; };
+    m.on('rotate', sync);
+    $('cmp').onclick = () => m.easeTo({ bearing: 0, pitch: 0, duration: 700 });
+    // 點代號看路線 (每個乘車處的內容先做好)
+    const pop = new mapboxgl.Popup({ anchor: 'left', offset: 10, closeButton: false, maxWidth: '340px' });
+    pop.on('close', () => document.querySelectorAll('.mk.on').forEach(e => e.classList.remove('on')));
+    const ST = pts.map(([k, v]) => {
+        const info = stopInfo(k), en = stopEn(v.name);
+        const html = `<div class="pp"><h3><div class="cd">${esc(k)}</div><div>${esc(v.name)}${en ? `<small>${esc(en)}</small>` : ''}</div></h3>
+            ${info.dirs.map(x => `<div class="dr" style="--c:${esc(x.g.color)}"><div>${esc(x.g.name.zh)}<small>${esc(x.g.name.en)}</small></div><div class="rs">${x.rs.map(([n, c]) => `<span style="background:${esc(c)}">${esc(n)}</span>`).join('')}</div></div>`).join('') || '<div class="dr" style="color:#77766f;font-size:12px">看板未列入此處上車的路線<br>No routes listed for this stop</div>'}</div>`;
+        return { k, v, html };
+    });
+    const stn = D.ctr ? Object.assign(document.createElement('div'), { className: 'stn', innerHTML: `${esc(D.station.zh)}<small>${esc(D.station.en)}</small>` }) : null;
+    // 依螢幕距離分組：會重疊的代號合成一組直排 (縮放、旋轉、傾斜後重排)
+    let marks = [];
+    const T = 40, GAP = 6;
+    function layout() {
+        marks.forEach(x => x.remove()); marks = [];
+        let gs = ST.map(s => ({ m: [s], p: m.project([s.v.lng, s.v.lat]) }));
+        // 一組 1–3 個直排；4–8 個排 2 欄；更多排 3 欄
+        const colsOf = n => n <= 3 ? 1 : n <= 8 ? 2 : 3;
+        const boxOf = g => { const n = g.m.length, c = colsOf(n), w = c * (T + GAP) - GAP, h = Math.ceil(n / c) * (T + GAP) - GAP; return { l: g.p.x - w / 2 - 4, r: g.p.x + w / 2 + 4, t: g.p.y - h / 2 - 4, b: g.p.y + h / 2 + 4 }; };
+        const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+        for (let again = true; again;) {
+            again = false;
+            outer: for (let i = 0; i < gs.length; i++) for (let j = i + 1; j < gs.length; j++) {
+                if (!hit(boxOf(gs[i]), boxOf(gs[j]))) continue;
+                const a = gs[i], b = gs[j], n = a.m.length + b.m.length;
+                a.p = { x: (a.p.x * a.m.length + b.p.x * b.m.length) / n, y: (a.p.y * a.m.length + b.p.y * b.m.length) / n };
+                a.m.push(...b.m); gs.splice(j, 1); again = true; break outer;
+            }
+        }
+        gs.forEach(g => {
+            g.m.sort((a, b) => a.k.localeCompare(b.k));
+            const box = document.createElement('div'); box.className = 'mks'; g.box = box;
+            box.style.gridTemplateColumns = `repeat(${colsOf(g.m.length)}, ${T}px)`;
+            if (colsOf(g.m.length) > 1) g.m.sort((a, b) => a.k.localeCompare(b.k));
+            g.m.forEach(s => {
+                const el = document.createElement('div'); el.className = 'mk'; el.title = s.v.name; el.innerHTML = `<div class="cd">${esc(s.k)}</div>`;
+                el.onclick = e => { e.stopPropagation(); document.querySelectorAll('.mk.on').forEach(x => x.classList.remove('on'));
+                    const r = el.getBoundingClientRect(), c = m.getContainer().getBoundingClientRect();
+                    pop.setLngLat(m.unproject([r.right - c.left, r.top + r.height / 2 - c.top])).setHTML(s.html).addTo(m); el.classList.add('on'); };
+                box.appendChild(el);
+            });
+            marks.push(new mapboxgl.Marker({ element: box, anchor: 'center' }).setLngLat(m.unproject([g.p.x, g.p.y])).addTo(m));
+        });
+        // 車站名牌：會壓到代號時貼在最近那組旁邊，依序試左、右、上、下，選不壓到其他代號的位置
+        if (stn) {
+            stn.className = 'stn'; stn.remove();
+            const p = m.project([D.ctr.lng, D.ctr.lat]), sb = { l: p.x - 80, r: p.x + 80, t: p.y - 22, b: p.y + 22 };
+            const near = gs.filter(g => hit(sb, boxOf(g))).sort((a, b) => Math.hypot(a.p.x - p.x, a.p.y - p.y) - Math.hypot(b.p.x - p.x, b.p.y - p.y))[0];
+            if (near) {
+                near.box.appendChild(stn);
+                const others = gs.filter(g => g !== near).map(g => g.box.getBoundingClientRect());
+                const fr = m.getContainer().getBoundingClientRect();
+                const clash = () => { const r = stn.getBoundingClientRect(); return r.left < fr.left || r.right > fr.right || r.top < fr.top || r.bottom > fr.bottom || others.some(o => r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom); };
+                const pos = ['l', 'r', 't', 'b'].find(q => { stn.className = 'stn side ' + q; return !clash(); });
+                if (!pos) stn.className = 'stn side l';
+            } else marks.push(new mapboxgl.Marker({ element: stn, anchor: 'center' }).setLngLat([D.ctr.lng, D.ctr.lat]).addTo(m));
+        }
+    }
+    let lz = null;
+    m.on('moveend', () => { const z = `${m.getZoom().toFixed(2)}|${m.getBearing().toFixed(0)}|${m.getPitch().toFixed(0)}`; if (z !== lz) { lz = z; pop.remove(); layout(); } });
+    requestAnimationFrame(() => requestAnimationFrame(() => { lz = null; layout(); }));
+    legend();
+}
+function askToken(why) {
+    $('msg').innerHTML = `<div>${esc(why)}<br><small>請輸入 Mapbox access token (只存在這台裝置的瀏覽器) · Enter a Mapbox access token (stored on this device only)</small><br>
+        <input id="tk" type="password" placeholder="pk.…" autocomplete="off"><br><button id="tk-ok" type="button">儲存 Save</button></div>`;
+    $('msg').classList.add('on');
+    $('tk-ok').onclick = () => { const v = $('tk').value.trim(); if (!v) return; LS.set('board_tdx', Object.assign(LS.get('board_tdx') || {}, { mb: v })); location.reload(); };
+}
+$('b-key').onclick = () => askToken('Mapbox access token');
+(async () => {
+    header();
+    try { D = await (await fetch(`data/board-${SID}.json`)).json(); } catch (e) { $('msg').textContent = '資料載入失敗 · Failed to load data'; $('msg').classList.add('on'); return; }
+    if (!mbToken()) return askToken('需要 Mapbox access token · Mapbox access token required');
+    if (!window.mapboxgl) { $('msg').textContent = '地圖元件載入失敗 · Map library failed to load'; $('msg').classList.add('on'); return; }
+    build();
+})();
+</script>
+</body>
+</html>

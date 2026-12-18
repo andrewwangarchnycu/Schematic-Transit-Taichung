@@ -20,6 +20,7 @@ header .sp { flex: 1; }
 header .pg { display: flex; gap: 10px; align-items: center; }
 header .pg span { font-family: "Roboto Condensed", sans-serif; font-size: 30px; font-weight: 700; color: #6e6e76; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; border: 3px solid #2c2c31; cursor: pointer; }
 header .pg span:hover { border-color: #55555c; }
+header .pg .ps { font-style: normal; font-size: 34px; color: var(--soon); margin-right: 8px; }
 header .pg span.on { color: #fff; background: #2c2c31; border-color: #55555c; }
 header .clock { font-family: "Roboto Condensed", sans-serif; font-size: 96px; font-weight: 700; letter-spacing: 2px; font-variant-numeric: tabular-nums; }
 header .clock small { font-size: 60px; color: var(--mu); margin-left: 6px; }
@@ -39,6 +40,13 @@ main { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; padding:
 .tag { writing-mode: vertical-rl; font-size: 20px; font-weight: 800; color: #fff; background: #5f6368; border-radius: 4px; padding: 6px 2px; text-align: center; letter-spacing: 2px; min-height: 64px; display: flex; align-items: center; justify-content: center; text-shadow: 0 0 3px rgba(0,0,0,.35); }
 .tag.multi { font-size: 18px; }
 .dst { min-width: 0; line-height: 1.12; }
+/* 今日取消／疑似未發車 (劃掉表定時刻)、交管、車輛狀態、加班、營運公告 */
+.tm.cxl small { font-size: 18px; }
+.tm.cxl { color: #ff6961; } .tm.cxl s { opacity: .85; font-size: 50px; color: #ff6961; }
+.tm.ctrl { font-family: "Noto Sans TC", sans-serif; font-size: 34px; } .tm.cxl small, .tm.alert small { color: #ff6961; }
+.tm.alert { color: #ff6961; } .tm.warn small { color: var(--soon); }
+.tm small.ad { color: #64d2ff; }
+.no.nw { position: relative; } .no.nw::after { content: '⚠'; position: absolute; right: -6px; top: -10px; font-size: 26px; color: var(--soon); text-shadow: 0 0 4px #000; }
 .dst .z { font-size: 40px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dst .z small { font-size: 26px; font-weight: 600; color: var(--mu); margin-left: 12px; }
 .dst .e, .dst .r { font-size: 23px; color: #c9c9cf; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -47,7 +55,8 @@ main { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; padding:
 .no.sm { font-size: 40px; } .no.xs { font-size: 32px; }
 .no.dark { color: #062a35; }
 .tm { text-align: center; font-family: "Roboto Condensed", sans-serif; font-weight: 700; font-size: 58px; line-height: 1; }
-.tm small { display: block; font-family: "Noto Sans TC", sans-serif; font-size: 21px; font-weight: 600; color: var(--mu); margin-top: 6px; white-space: nowrap; }
+.tm small { display: block; font-family: "Noto Sans TC", sans-serif; font-size: 21px; font-weight: 600; color: var(--mu); margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm { min-width: 0; }
 .tm.soon { color: var(--soon); font-family: "Noto Sans TC", sans-serif; font-size: 38px; animation: blink 1s steps(2, start) infinite; }
 .tm.soon small { color: var(--soon); }
 .tm.off { color: #55555c; font-size: 30px; font-family: "Noto Sans TC", sans-serif; }
@@ -77,6 +86,7 @@ main.full .blk h2 .back { margin-left: auto; font-size: 26px; font-weight: 700; 
 footer { display: flex; align-items: center; gap: 18px; padding: 0 40px; border-top: 4px solid var(--line); font-size: 24px; color: var(--mu); overflow: hidden; white-space: nowrap; }
 footer .lg { display: flex; flex-wrap: wrap; gap: 6px 18px; flex: 1; max-height: 104px; overflow: hidden; align-content: center; }
 footer .lg span { display: inline-flex; align-items: center; gap: 6px; color: #d4d4d8; }
+footer .src .nws { color: var(--soon); }
 footer .lg b { display: inline-grid; place-items: center; width: 38px; height: 38px; border: 3px solid var(--code); border-radius: 7px; font-family: "Roboto Condensed", sans-serif; font-size: 26px; color: var(--fg); box-sizing: border-box; }
 footer .src { text-align: right; line-height: 1.35; }
 #set { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: none; place-items: center; z-index: 9; font-family: "Noto Sans TC", sans-serif; }
@@ -89,24 +99,6 @@ footer .src { text-align: right; line-height: 1.35; }
 #set button { padding: 8px 16px; border-radius: 8px; border: 0; background: #0a84ff; color: #fff; font-size: 15px; cursor: pointer; }
 #set button.g { background: #3a3a3c; }
 #set .hint { color: #999; font-size: 13px; }
-/* 站牌位置地圖 (另開一層，不動看板版面；放在縮放舞台外，滑鼠座標才正確) */
-#mapv { position: fixed; inset: 0; z-index: 8; background: #000; display: none; font-family: "Noto Sans TC", sans-serif; }
-#mapv.on { display: block; }
-#map { position: absolute; inset: 0; }
-#mapv .mtop { position: absolute; top: 14px; left: 14px; right: 14px; display: flex; align-items: center; gap: 14px; pointer-events: none; }
-#mapv .mtop b { font-size: 24px; color: #fff; text-shadow: 0 1px 6px #000; }
-#mapv .mtop span { font-size: 16px; color: #bbb; text-shadow: 0 1px 6px #000; flex: 1; }
-#mapv .mtop button { pointer-events: auto; padding: 8px 16px; border-radius: 10px; border: 1px solid #444; background: rgba(28,28,31,.92); color: #eee; font-size: 16px; cursor: pointer; }
-#map-msg { position: absolute; inset: 0; display: none; place-items: center; color: #ccc; font-size: 18px; text-align: center; padding: 24px; line-height: 1.7; }
-#map-msg.on { display: grid; }
-.mk { width: 34px; height: 34px; border: 3px solid var(--code); border-radius: 8px; background: rgba(10,10,11,.92); color: #fff; display: grid; place-items: center; font: 700 22px "Roboto Condensed", sans-serif; box-sizing: border-box; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
-.mk:hover { transform: scale(1.15); }
-.mapboxgl-popup-content { background: #1c1c1f; color: #eee; border-radius: 10px; padding: 10px 12px; font-family: "Noto Sans TC", sans-serif; max-width: 300px; }
-.mapboxgl-popup-tip { border-top-color: #1c1c1f !important; border-bottom-color: #1c1c1f !important; }
-.mpop h4 { margin: 0 0 6px; font-size: 15px; display: flex; gap: 8px; align-items: center; }
-.mpop h4 i { font-style: normal; display: inline-grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--code); border-radius: 5px; font: 700 15px "Roboto Condensed", sans-serif; }
-.mpop .rs { display: flex; flex-wrap: wrap; gap: 4px; }
-.mpop .rs span { padding: 1px 6px; border-radius: 4px; font: 700 13px "Roboto Condensed", sans-serif; color: #fff; }
 </style>
 </head>
 <body>
@@ -118,7 +110,7 @@ footer .src { text-align: right; line-height: 1.35; }
     <div class="pg" id="pg"></div>
     <div class="date" id="date"></div>
     <div class="clock" id="clock">--:--</div>
-    <button id="b-map" type="button" title="站牌位置地圖 (3D)">🗺</button>
+    <button id="b-map" type="button" title="公車乘車處地圖 Bus Stop Map">🗺</button>
     <button id="b-set" type="button" title="設定 TDX 金鑰與更新頻率">⚙</button>
   </header>
   <main id="main"></main>
@@ -129,15 +121,13 @@ footer .src { text-align: right; line-height: 1.35; }
   <div class="hint">即時到站資料使用 TDX 運輸資料流通服務。金鑰只存在這台裝置的瀏覽器 (localStorage)，不會上傳。</div>
   <label>Client Id</label><input id="k-id" autocomplete="off">
   <label>Client Secret</label><input id="k-sec" type="password" autocomplete="off">
-  <label>方向輪播 (每頁 2 個方向)</label><select id="k-rot"><option value="10">每 10 秒</option><option value="15">每 15 秒</option><option value="20">每 20 秒</option><option value="30">每 30 秒</option><option value="45">每 45 秒</option><option value="60">每 60 秒</option></select>
+  <label>方向輪播 (每頁 2 個方向)</label><select id="k-rot"><option value="10">每 10 秒</option><option value="15">每 15 秒</option><option value="20">每 20 秒</option><option value="30">每 30 秒</option><option value="45">每 45 秒</option><option value="60">每 60 秒</option><option value="0">暫停 (不輪播，全螢幕不自動收合)</option></select>
   <label>更新頻率</label><select id="k-int"><option value="60">每 1 分鐘</option><option value="120">每 2 分鐘</option><option value="180">每 3 分鐘</option><option value="300">每 5 分鐘</option></select>
-  <label>Mapbox access token (站牌地圖用，可留空)</label><input id="k-mb" type="password" autocomplete="off" placeholder="pk.…">
+  <label>Mapbox access token (乘車處地圖用，可留空)</label><input id="k-mb" type="password" autocomplete="off" placeholder="pk.…">
   <div class="hint">留空時沿用查詢網頁 (同網域) 設定過的 Mapbox token。建議在 Mapbox 帳號限制可用網址。</div>
-  <div class="hint">每次更新 2 次 API (市區公車＋國道／公路客運)；聯營路線的業者對照 (公車動態) 每 30 分鐘 1 次；客運路線起訖每天 1 次。每 2 分鐘更新約每天 1,500 次。</div>
+  <div class="hint">每次更新 3 次 API (市區公車、國道／公路客運到站預估＋下一班車的公車動態)；每日營運時刻表每天約 6–8 次 (判斷今日取消／加班)；營運公告每 3 小時 1 次；客運路線起訖每天 1 次。每 2 分鐘更新約每天 2,200 次。</div>
   <div class="btns"><button class="g" id="k-clear" type="button">清除金鑰</button><button class="g" id="k-x" type="button">關閉</button><button id="k-ok" type="button">儲存</button></div>
 </div></div>
-<div id="mapv"><div id="map"></div><div id="map-msg"></div>
-  <div class="mtop"><b id="map-t"></b><span>站牌位置 · Stop Locations — 拖曳移動、右鍵／雙指旋轉傾斜</span><button id="map-x" type="button">✕ 關閉 Close</button></div>
 </div>
 <script src="tdx-key.local.js" onerror="void 0"></script>
 <script>
@@ -153,6 +143,7 @@ const LS = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch 
 const B = { d: null, eta: new Map(), coach: [], at: 0, err: '', li: 0, timer: null, tok: null };
 const LANG_NAME = { ja: '日本語', ko: '한국어', th: 'ไทย', id: 'Bahasa Indonesia', ms: 'Bahasa Melayu', vi: 'Tiếng Việt' };
 const cfg = () => Object.assign({ id: '', secret: '', int: 120, rot: 20 }, LS.get('board_tdx') || {});
+const paused = () => cfg().rot === 0;   // 暫停輪播：不換頁，點開的全螢幕方向也不會 90 秒後自動收合
 const keyOf = () => { const c = cfg(); if (c.id && c.secret) return c; const w = window.TDX_LOCAL_KEY; return w && w.id ? { id: w.id, secret: w.secret, int: c.int } : null; };
 // 路線號碼牌顏色：資料有指定 (臺灣大道 300–310 藍、其他 3XX 淺藍)，否則依方向色調由號碼雜湊
 const hueOf = c => { const m = /^#(..)(..)(..)$/.exec(c); if (!m) return 200; const [r, g, b] = m.slice(1).map(x => parseInt(x, 16) / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return 0; let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return (h * 60 + 360) % 360; };
@@ -178,12 +169,12 @@ function build() {
             const b = document.createElement('section'); b.className = 'blk'; b.style.setProperty('--c', g.color); b.style.flex = fr; b.dataset.g = id;
             b.innerHTML = `<h2><span>${esc(g.name.zh)}</span><span class="en">${esc(g.name.en)}</span><span class="rl" data-ml='${esc(JSON.stringify(g.name))}'></span>${B.full ? '<span class="back">點擊返回 · Tap to return</span>' : ''}</h2><div class="rows"></div>`;
             // 點方向：全螢幕顯示該方向 (再點一下或 90 秒後回總覽)
-            b.onclick = () => { B.full = B.full ? null : id; clearTimeout(B.fullT); if (B.full) B.fullT = setTimeout(() => { B.full = null; build(); }, 90000); build(); };
+            b.onclick = () => { B.full = B.full ? null : id; clearTimeout(B.fullT); if (B.full && !paused()) B.fullT = setTimeout(() => { B.full = null; build(); }, 90000); build(); };
             c.appendChild(b);
         });
         main.appendChild(c);
     });
-    $('pg').innerHTML = B.full ? '' : PAGES.map((p, i) => `<span data-i="${i}" class="${i === B.pg ? 'on' : ''}" title="${esc(p.map(id => grpOf(id).name.zh).join('／'))}">${i + 1}</span>`).join('');
+    $('pg').innerHTML = (paused() ? '<em class="ps" title="輪播已暫停 (⚙ 設定)">⏸</em>' : '') + (B.full ? '' : PAGES.map((p, i) => `<span data-i="${i}" class="${i === B.pg ? 'on' : ''}" title="${esc(p.map(id => grpOf(id).name.zh).join('／'))}">${i + 1}</span>`).join(''));
     $('ttl').innerHTML = `${esc(d.station.zh)} 轉乘資訊<small>${esc(d.station.en)} · Transfer Information</small>`;
     $('legend').innerHTML = Object.entries(d.boards).sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => `<span><b>${k}</b>${esc(v.name.replace(/^臺中車站\((.*)\)$/, '$1').replace(/^臺中轉運中心\((.*)\)$/, '轉運中心 $1'))}</span>`).join('')
         + (d.coach && d.coach.codes === 'taichung' ? '<span><b>E</b>轉運中心 E 月台 (客運)</span><span><b>H</b>轉運中心 H 月台 (客運)</span>' : '');
@@ -198,31 +189,60 @@ const lmNames = (row, lang) => row.lms.map(k => (B.d.landmarks[k] || {})[lang] |
 // 全日表定時刻 (data/board-taichung-times.json，網站班表推算)＋即時到站預估
 //   下一班：有即時預估就用預估，並對到最接近的表定班次 (±20 分) → 差 2 分以上標早到／遲到
 //   後續班次：表定時刻 (班距發車沒有逐班時刻的路線不列，改標班距)
+const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const dayType = () => { const w = new Date().getDay(); return w === 6 ? 'sat' : w === 0 ? 'sun' : 'wd'; };
 const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60; };
 const msOfMin = m => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() + m * 60000; };
-function ttOf(row) { const o = B.tt && B.tt.times[`${row.sub}|${row.dir}|${row.uid}`]; return o ? { times: o[dayType()] || [], hw: (o.hw && o.hw[dayType()]) || [] } : { times: [], hw: [] }; }
+// 今日班次：有每日營運時刻表時和平常表定比對 → cancel (平常有、今日沒有＝取消)、add (今日加開)、re (改點：取消與加開相差 15 分內視為同一班改時間)
+//   每日表某方向整個缺 (TDX 偶有缺漏)、或平常班次對得上的不到八成 (資料對不上，例 2026-12-18 的 300 全線站名相同、時刻差 5 分)，照平常表定、不標取消
+const TOL = 4;
+function ttOf(row) {
+    const key = `${row.sub}|${row.dir}|${row.uid}`, o = B.tt && B.tt.times[key];
+    const base = o ? { times: o[dayType()] || [], hw: (o.hw && o.hw[dayType()]) || [], off: o.off } : { times: [], hw: [], off: undefined };
+    const dl = B.daily && B.daily.date === todayKey() && B.daily.map[key];
+    if (!dl) return base;
+    const near = (arr, m) => arr.some(x => Math.abs(x - m) <= TOL);
+    let cancel = base.times.filter(m => !near(dl, m)), add = dl.filter(m => !near(base.times, m));
+    if (!base.times.length || cancel.length > base.times.length * 0.2 || add.length > dl.length * 0.2) return base;
+    const re = new Map();
+    cancel = cancel.filter(c => { const a = add.filter(x => !re.has(x) && Math.abs(x - c) <= 15).sort((x, y) => Math.abs(x - c) - Math.abs(y - c))[0]; if (a === undefined) return true; re.set(a, c); return false; });
+    return { times: dl, hw: base.hw, off: base.off, cancel, add: new Set(add.filter(a => !re.has(a))), re, daily: true };
+}
 function hwNow(hw) { const m = nowMin(), h = hw.find(x => m >= x[0] && m < x[1]); return h ? (h[2] === h[3] ? `${h[2]}` : `${h[2]}–${h[3]}`) : ''; }
-// 一條路線的班次：[{ t (ms), st: 'eta'|'sched'|'last'|'off'|'none', sched (ms 或 null), k (第幾班) }]
+// 一條路線的班次：[{ t (ms), st: 'eta'|'sched'|'cancel'|'skip'|'ctrl'|'last'|'off'|'none', sched (ms 或 null), k (第幾班), add (加開), bs (車輛狀態) }]
+//   cancel：每日營運時刻表沒有這班 (今日取消)
+//   skip：即時預估的下一班對到較晚的班次，較早那班已過起站發車時間卻沒有車＝疑似未發車
+//   ctrl：交管不停靠 (StopStatus 2)
 function tripsOf(row) {
     const e = B.eta.get(`${row.uid}|${row.sub}|${row.dir}`), T = ttOf(row), nm = nowMin();
     const up = T.times.filter(m => m >= nm - 1);
-    const out = [];
+    const out = [], extra = [];
+    if (e && e.StopStatus === 2) return [{ t: Date.now(), st: 'ctrl', k: 0 }];
     let after = nm - 1;
     if (e && e.EstimateTime !== undefined && e.EstimateTime !== null && e.StopStatus === 0) {
         const pm = (B.at + e.EstimateTime * 1000 - msOfMin(0)) / 60000;
         // 對到最接近的表定班次 (±20 分)
         let best = null; T.times.forEach(m => { if (Math.abs(m - pm) <= 20 && (best === null || Math.abs(m - pm) < Math.abs(best - pm))) best = m; });
-        out.push({ t: msOfMin(pm), st: 'eta', sched: best === null ? null : msOfMin(best), k: 0 });
+        const bs = (B.bus && e.PlateNumb && B.bus.get(e.PlateNumb)) || null;
+        out.push({ t: msOfMin(pm), st: 'eta', sched: best === null ? null : msOfMin(best), k: 0, add: best !== null && T.add && T.add.has(best), bs });
+        // 較早的班次還沒過本站、也已過起站發車時間，但下一班車是較晚那班 → 疑似未發車
+        if (best !== null) T.times.filter(m => m < best - 2 && m >= nm - 1 && (T.off === undefined ? m - nm < 10 : m - T.off < nm)).forEach(m => extra.push({ t: msOfMin(m), st: 'skip', sched: msOfMin(m) }));
         after = Math.max(pm, best === null ? pm : best) + 0.5;
     } else if (e && e.NextBusTime && !up.length) { out.push({ t: Date.parse(e.NextBusTime), st: 'sched', sched: null, k: 0 }); }
-    T.times.filter(m => m > after).forEach(m => out.push({ t: msOfMin(m), st: 'sched', sched: msOfMin(m), k: out.length }));
+    T.times.filter(m => m > after).forEach(m => out.push({ t: msOfMin(m), st: 'sched', sched: msOfMin(m), k: out.length, add: T.add && T.add.has(m), re: T.re && T.re.has(m) ? msOfMin(T.re.get(m)) : null }));
     if (!out.length) out.push({ t: Infinity, st: e ? (e.StopStatus === 3 ? 'last' : e.StopStatus === 4 ? 'off' : 'none') : 'none', k: 0 });
+    // 今日取消／疑似未發車：放在後續班次裡 (依時間排序時落在正確位置)
+    (T.cancel || []).filter(m => m >= nm - 1).forEach(m => extra.push({ t: msOfMin(m), st: 'cancel', sched: msOfMin(m) }));
+    extra.forEach(x => { x.k = out.length; out.push(x); });
     return out;
 }
 function timeHtml(n, hw) {
     const now = Date.now(), hwTxt = hw ? `班距 ${hw} 分` : '';
     if (n.t === Infinity) return `<div class="tm off">${n.st === 'last' ? '末班已過<small>No more buses</small>' : n.st === 'off' ? '今日停駛<small>No service</small>' : '—'}</div>`;
+    if (n.st === 'ctrl') return `<div class="tm alert ctrl">交管不停靠<small>Not stopping</small></div>`;
+    if (n.st === 'cancel' || n.st === 'skip') { const d = new Date(n.t); return `<div class="tm cxl"><s>${pad(d.getHours())}:${pad(d.getMinutes())}</s><small>${n.st === 'cancel' ? '今日取消 Cancelled' : '疑似未發車 No bus?'}</small></div>`; }
+    const bsTxt = n.bs && BUS_ST[n.bs.s];
+    if (bsTxt) { const d = new Date(n.t); return `<div class="tm ${bsTxt[2]}">${n.t - now <= 150000 ? '即將進站' : `${pad(d.getHours())}:${pad(d.getMinutes())}`}<small>⚠ ${bsTxt[0]} ${bsTxt[1]}</small></div>`; }
     const s = (n.t - now) / 1000, d = new Date(n.t), hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`, m = Math.max(0, Math.round(s / 60));
     if (n.st === 'eta' && s <= 150) return `<div class="tm soon">即將進站<small>Arriving</small></div>`;
     if (n.st === 'eta' && n.sched) {
@@ -231,8 +251,13 @@ function timeHtml(n, hw) {
         return `<div class="tm">${hm}<small>準點 · On time</small></div>`;
     }
     if (n.st === 'eta') return `<div class="tm">${hm}<small>${hwTxt || `約 ${m} 分 · ${m} min`}</small></div>`;
+    if (n.add) return `<div class="tm">${hm}<small class="ad">加班 · Extra</small></div>`;
+    if (n.re) { const od = new Date(n.re); return `<div class="tm diff late"><s>${pad(od.getHours())}:${pad(od.getMinutes())}</s>${hm}<small>今日改點 · Retimed</small></div>`; }
     return `<div class="tm">${hm}<small>${n.k ? '表定 · Sched.' : hwTxt || '表定 · Sched.'}</small></div>`;
 }
+// 車輛狀態 (公車動態 A1 BusStatus)：正常 (0) 不標
+const BUS_ST = { 1: ['車禍', 'Accident', 'alert'], 2: ['故障', 'Breakdown', 'alert'], 3: ['塞車', 'Traffic jam', 'warn'], 4: ['緊急求援', 'Emergency', 'alert'], 5: ['加油', 'Refueling', 'warn'],
+    98: ['偏移路線', 'Off route', 'warn'], 99: ['非營運狀態', 'Not in service', 'alert'], 100: ['客滿', 'Full', 'warn'], 101: ['包車出租', 'Chartered', 'alert'] };
 // 營運業者：聯營路線用即時到站的車牌對應業者 (公車動態每 30 分鐘更新一次對照，存本機)；對不到時列出聯營各家
 function opsOf(row) {
     const e = B.eta.get(`${row.uid}|${row.sub}|${row.dir}`), pl = e && e.PlateNumb, m = (B.plateOp || {}).map || {};
@@ -250,7 +275,7 @@ function rowHtml(g, row, n) {
     const c = noColor(g, row), len = row.sub.length;
     return `<div class="row${n.k ? ' later' : ''}">${tagHtml(n.k ? row.ops || [] : opsOf(row))}
         <div class="dst"><div class="z">${esc(lmNames(row, 'zh'))}<small>往 ${esc(row.to)}</small></div><div class="e">${esc(lmNames(row, 'en'))}</div><div class="r" data-lm='${esc(JSON.stringify(row.lms))}'></div></div>
-        <div class="no${len > 5 ? ' xs' : len > 3 ? ' sm' : ''}${light(c) ? ' dark' : ''}" style="background:${c}">${esc(row.sub)}</div>
+        <div class="no${len > 5 ? ' xs' : len > 3 ? ' sm' : ''}${light(c) ? ' dark' : ''}${newsOf(row.route).length ? ' nw' : ''}" style="background:${c}">${esc(row.sub)}</div>
         ${timeHtml(n, n.k ? '' : hwNow(ttOf(row).hw))}<div class="cd">${esc(row.code)}</div></div>`;
 }
 function coachHtml(x) {
@@ -278,7 +303,7 @@ function render() {
             const byTime = (a, c) => a.n.t - c.n.t || a.r.sub.localeCompare(c.r.sub, 'zh-Hant', { numeric: true });
             let first = all.map(x => ({ r: x.r, n: x.ts[0] })).sort(byTime);
             if (B.at || B.tt) { const live = first.filter(x => x.n.t !== Infinity); if (live.length) first = live; }   // 今日已無班次的不佔位
-            const more = first.length < cap ? all.flatMap(x => x.ts.slice(1).map(n => ({ r: x.r, n }))).filter(x => x.n.t !== Infinity).sort(byTime) : [];
+            const more = first.length < cap ? all.flatMap(x => x.ts.slice(1).map(n => ({ r: x.r, n }))).filter(x => x.n.t !== Infinity && (x.n.st !== 'skip' || first.some(f => f.r === x.r))).sort(byTime) : [];
             html = first.concat(more).slice(0, cap).sort(byTime).map(x => rowHtml(g, x.r, x.n)).join('');
         }
         box.innerHTML = html;
@@ -308,7 +333,7 @@ function marquee(root = document) {
 }
 // ---------- 多國語言輪流 (每 5 秒，全畫面同步) ----------
 function langTick(adv = true) {
-    if (adv) B.li = (B.li + 1) % B.d.langs.length;
+    if (adv) { B.li = (B.li + 1) % B.d.langs.length; foot(); }
     const lg = B.d.langs[B.li];
     $('ttl-r').textContent = `${B.d.station[lg]} · ${LANG_NAME[lg]}`;
     document.querySelectorAll('[data-ml]').forEach(e => { const m = JSON.parse(e.dataset.ml); e.textContent = m[lg] || ''; });
@@ -341,12 +366,19 @@ async function refresh() {
             api(t, 'EstimatedTimeOfArrival/City/Taichung', { '$filter': uids.map(u => `StopUID eq '${u}'`).join(' or '), '$select': 'StopUID,SubRouteName,Direction,EstimateTime,StopStatus,NextBusTime,PlateNumb' }),
             api(t, 'EstimatedTimeOfArrival/InterCity', { '$filter': (B.d.coach ? B.d.coach.names : ['臺中轉運中心']).map(n => `contains(StopName/Zh_tw,'${n}')`).join(' or '), '$select': 'RouteName,SubRouteName,Direction,StopName,EstimateTime,StopStatus,NextBusTime' }).catch(e => { B.err = '客運：' + e.message; return null; })
         ]);
-        // 車牌 → 業者對照 (公車動態 A1，每 30 分鐘 1 次；存本機，車牌與業者關係穩定)
+        // 下一班車的車牌 → 公車動態 A1 (每次更新 1 次，只查這些車)：車輛狀態 (故障、非營運…) 與業者 (聯營路線顯示實際業者)
         B.plateOp = B.plateOp || LS.get('board_plateop') || { at: 0, map: {} };
-        if (Date.now() - B.plateOp.at > 30 * 60000) {
-            const a1 = await api(t, 'RealTimeByFrequency/City/Taichung', { '$select': 'PlateNumb,OperatorID' }).catch(() => null);
-            if (a1) { a1.forEach(x => { if (x.PlateNumb && x.OperatorID) B.plateOp.map[x.PlateNumb] = String(x.OperatorID); }); B.plateOp.at = Date.now(); LS.set('board_plateop', B.plateOp); }
+        const plates = [...new Set(city.map(e => e.PlateNumb).filter(p => p && p !== '-1'))];
+        if (plates.length) {
+            const a1 = await api(t, 'RealTimeByFrequency/City/Taichung', { '$filter': plates.map(p => `PlateNumb eq '${p}'`).join(' or '), '$select': 'PlateNumb,OperatorID,BusStatus,GPSTime' }).catch(() => null);
+            if (a1) {
+                B.bus = new Map();
+                a1.forEach(x => { if (!x.PlateNumb) return; if (x.OperatorID) B.plateOp.map[x.PlateNumb] = String(x.OperatorID);
+                    const at = Date.parse(x.GPSTime), cur = B.bus.get(x.PlateNumb); if (!cur || at > cur.at) B.bus.set(x.PlateNumb, { s: x.BusStatus, at }); });
+                B.plateOp.at = Date.now(); LS.set('board_plateop', B.plateOp);
+            }
         }
+        await Promise.all([loadDaily(t).catch(e => { B.err = '每日時刻表：' + e.message; }), loadNews(t).catch(() => {})]);
         B.at = Date.now(); B.eta = new Map();
         city.forEach(e => B.eta.set(`${e.StopUID}|${(e.SubRouteName && e.SubRouteName.Zh_tw) || ''}|${e.Direction}`, e));
         if (coach) {
@@ -374,73 +406,86 @@ async function refresh() {
     } catch (e) { B.err = e.message || String(e); }
     render(); foot();
 }
+// ---------- 每日營運時刻表 (每天 1 次，路線分批查；只留本看板各站牌的今日時刻，存本機) ----------
+//   每班先找本站時刻；只有起站發車時刻的班次用「起站到本站分鐘數」(時刻表產生器算好) 換算
+//   某方向有任何一班換算不了就整個方向不用 (照平常表定，不判斷取消)
+// 凌晨 3 點前＝當天營運的延續 (每日表寫 00:11，平常表定寫 24:11)
+const hmMin = s => { const m = /^(\d+):(\d+)/.exec(s || ''); if (!m) return NaN; const v = +m[1] * 60 + +m[2]; return v < 180 ? v + 1440 : v; };
+async function loadDaily(t) {
+    const day = todayKey();
+    B.daily = B.daily || LS.get('board_daily_' + SID);
+    if (B.daily && B.daily.date === day) return;
+    if (B.dailyTry && Date.now() - B.dailyTry < 30 * 60000) return;   // 失敗後 30 分鐘再試
+    B.dailyTry = Date.now();
+    const rows = B.d.groups.flatMap(g => g.rows), routes = [...new Set(rows.map(r => r.route))], map = {};
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    for (let i = 0; i < routes.length; i += 20) {
+        const part = routes.slice(i, i + 20), q = { '$filter': part.map(r => `RouteName/Zh_tw eq '${r}'`).join(' or '), '$select': 'RouteName,SubRouteName,Direction,Timetables' };
+        if (i) await wait(1500);   // TDX 有每秒請求上限 (連續查會回 429)
+        const tt = await api(t, 'DailyTimeTable/City/Taichung', q).catch(async e => { if (!/429/.test(e.message)) throw e; await wait(5000); return api(t, 'DailyTimeTable/City/Taichung', q); });
+        tt.forEach(r => {
+            const sub = (r.SubRouteName && r.SubRouteName.Zh_tw) || (r.RouteName && r.RouteName.Zh_tw), dir = r.Direction;
+            const trips = (r.Timetables || []).filter(x => (x.StopTimes || []).some(s => s.ArrivalTime || s.DepartureTime));
+            if (!trips.length) return;
+            rows.filter(x => x.sub === sub && x.dir === dir).forEach(x => {
+                const key = `${x.sub}|${x.dir}|${x.uid}`, o = B.tt && B.tt.times[key], off = o && o.off;
+                const out = [];
+                // TDX 偶爾整個方向站號全部相同 (例 2026-12-18 的 300 全是「黎明市政路口」)：站號對不上，改用站序 (本站在路線的第 pos+1 站)
+                const uids = new Set(trips[0].StopTimes.map(s => s.StopUID)), badUid = trips[0].StopTimes.length > 3 && uids.size < trips[0].StopTimes.length * 0.5;
+                for (const tr of trips) {
+                    const st = tr.StopTimes || [], at = st.find(s => (badUid ? x.pos !== undefined && s.StopSequence === x.pos + 1 : s.StopUID === x.uid) && (s.ArrivalTime || s.DepartureTime));
+                    let m = at ? hmMin(at.ArrivalTime || at.DepartureTime) : NaN;
+                    if (!isFinite(m)) { const s0 = st.find(s => s.StopSequence === 1 && (s.DepartureTime || s.ArrivalTime)); if (s0 && off !== undefined) m = hmMin(s0.DepartureTime || s0.ArrivalTime) + off; }
+                    if (!isFinite(m)) return;   // 換算不了 → 這個方向不用
+                    out.push(m);
+                }
+                map[key] = [...new Set(out)].sort((a, b) => a - b);
+            });
+        });
+    }
+    B.daily = { date: day, map };
+    LS.set('board_daily_' + SID, B.daily);
+}
+// ---------- 營運公告 (每 3 小時 1 次)：進行中、內容提到本看板路線的公告 → 路線號碼加 ⚠，標題在頁尾輪流顯示 ----------
+async function loadNews(t) {
+    B.news = B.news || LS.get('board_news') || { at: 0, list: [] };
+    if (Date.now() - B.news.at < 3 * 3600000) return;
+    const a = await api(t, 'News/City/Taichung', { '$top': '300' });
+    B.news = { at: Date.now(), list: a.map(n => ({ t: n.Title || '', d: n.Description || '', s: n.StartTime || n.PublishTime || '', e: n.EndTime || '' })) };
+    LS.set('board_news', B.news);
+}
+// 公告提到的路線：只認「12、14、15路」「75號」「86路副線」這類寫法 (路線號＋路／號；前面可接、, 及 和 與 / 串列)，避免日期、公尺數被當成路線
+const NEWS_RT = /((?:\d{1,3}[A-Z]?(?:延|副|區|繞)?\d?\s*[、,，及和與\/]\s*)*\d{1,3}[A-Z]?(?:延|副|區|繞)?\d?)\s*(?:路|號)(?!段)/g;
+function newsRoutes(n) {
+    if (n.rs) return n.rs;
+    const set = new Set();
+    for (const m of (n.t + ' ' + n.d).matchAll(NEWS_RT)) m[1].split(/\s*[、,，及和與\/]\s*/).forEach(x => { const b = (/^\d{1,3}[A-Z]?/.exec(x) || [])[0]; if (b) set.add(b); });
+    return (n.rs = set);
+}
+const newsMemo = new Map();
+function newsOf(route) {
+    const list = (B.news && B.news.list) || [], now = Date.now();
+    const k = route + '|' + (B.news && B.news.at) + '|' + Math.floor(now / 600000);
+    if (newsMemo.has(k)) return newsMemo.get(k);
+    const r = list.filter(n => (!n.s || Date.parse(n.s) <= now + 86400000) && (!n.e || Date.parse(n.e) >= now) && (!n.e ? now - Date.parse(n.s || 0) < 7 * 86400000 : true) && newsRoutes(n).has(route));
+    newsMemo.set(k, r); return r;
+}
 function foot() {
     const at = B.at ? new Date(B.at) : null;
-    $('src').innerHTML = `${B.err ? `<span style="color:#ff6961">${esc(B.err)}</span><br>` : ''}即時資料：TDX 運輸資料流通服務${at ? ` · ${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())} 更新` : keyOf() ? ' · 載入中' : ' · 未設定金鑰'}<br>景點外語名稱依臺中觀光旅遊網、交通部觀光署核對；泰文與非景點地名為草稿`;
+    const nw = B.d ? [...new Set(B.d.groups.flatMap(g => g.rows.map(r => r.route)))].flatMap(newsOf) : [], nt = [...new Set(nw.map(n => n.t))];
+    $('src').innerHTML = `${B.err ? `<span style="color:#ff6961">${esc(B.err)}</span><br>` : ''}${nt.length ? `<span class="nws">⚠ 營運公告 ${nt.length} 則：${esc(nt[(B.li || 0) % nt.length])}</span><br>` : ''}即時資料：TDX 運輸資料流通服務${at ? ` · ${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())} 更新` : keyOf() ? ' · 載入中' : ' · 未設定金鑰'}<br>景點外語名稱依臺中觀光旅遊網、交通部觀光署核對；泰文與非景點地名為草稿`;
 }
 // 方向輪播 (全螢幕單一方向時暫停)
-function rotate() { clearInterval(B.rotT); B.rotT = setInterval(() => { if (B.full || document.hidden) return; B.pg = (B.pg + 1) % PAGES.length; build(); }, (cfg().rot || 20) * 1000); }
+function rotate() { clearInterval(B.rotT); if (paused()) { clearTimeout(B.fullT); return; } B.rotT = setInterval(() => { if (B.full || document.hidden) return; B.pg = (B.pg + 1) % PAGES.length; build(); }, cfg().rot * 1000); }
 function schedule() { clearInterval(B.timer); B.timer = setInterval(() => { if (!document.hidden) refresh(); }, (cfg().int || 120) * 1000); }
 // ---------- 設定 ----------
-// ---------- 站牌位置地圖 (Mapbox dark、3D 建物，可拖曳旋轉；閒置時緩慢環繞，2 分鐘沒操作自動關閉) ----------
-const GL = 'https://api.mapbox.com/mapbox-gl-js/v3.9.4/';
-const MV = { map: null, glP: null, last: 0, raf: 0 };
-const mbToken = () => cfg().mb || (LS.get('txg_basemap') || {}).token || '';
-const loadGL = () => window.mapboxgl ? Promise.resolve() : MV.glP || (MV.glP = new Promise((ok, no) => {
-    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = GL + 'mapbox-gl.css'; document.head.appendChild(l);
-    const s = document.createElement('script'); s.src = GL + 'mapbox-gl.js'; s.onload = ok; s.onerror = () => { MV.glP = null; no(new Error('地圖元件載入失敗')); }; document.head.appendChild(s);
-}));
-function mapMsg(t) { $('map-msg').innerHTML = t; $('map-msg').classList.toggle('on', !!t); }
-// 某站牌上車的路線 (依號碼排序，同號碼只列一次)
-function routesAt(code) {
-    const seen = new Map();
-    B.d.groups.forEach(g => g.rows.forEach(r => { if (r.code === code && !seen.has(r.sub)) seen.set(r.sub, noColor(g, r)); }));
-    return [...seen].sort((a, b) => a[0].localeCompare(b[0], 'zh-Hant', { numeric: true }));
-}
-function initMap() {
-    const pts = Object.entries(B.d.boards).filter(([, v]) => v.lat && v.lng);
-    const bb = new mapboxgl.LngLatBounds(); pts.forEach(([, v]) => bb.extend([v.lng, v.lat]));
-    mapboxgl.accessToken = mbToken();
-    const m = MV.map = new mapboxgl.Map({ container: 'map', style: 'mapbox://styles/mapbox/dark-v11', bounds: bb, fitBoundsOptions: { padding: 110, maxZoom: 18 }, pitch: 58, bearing: -20, antialias: true });
-    m.addControl(new mapboxgl.NavigationControl({ visualizePitch: true }), 'bottom-right');
-    m.on('style.load', () => {
-        const lbl = (m.getStyle().layers.find(l => l.type === 'symbol' && l.layout && l.layout['text-field']) || {}).id;
-        m.addLayer({ id: 'b3d', type: 'fill-extrusion', source: 'composite', 'source-layer': 'building', filter: ['==', 'extrude', 'true'], minzoom: 14,
-            paint: { 'fill-extrusion-color': '#30333b', 'fill-extrusion-height': ['get', 'height'], 'fill-extrusion-base': ['get', 'min_height'], 'fill-extrusion-opacity': 0.85 } }, lbl);
-    });
-    m.on('error', e => { if (e && e.error && /401|403|token/i.test(String(e.error.message || e.error.status))) mapMsg('Mapbox token 無效或沒有權限，請在 ⚙ 設定重新輸入。'); });
-    pts.forEach(([k, v]) => {
-        const el = document.createElement('div'); el.className = 'mk'; el.textContent = k; el.title = v.name;
-        const rs = routesAt(k);
-        const html = `<div class="mpop"><h4><i>${esc(k)}</i>${esc(v.name)}</h4><div class="rs">${rs.map(([n, c]) => `<span style="background:${esc(c)}">${esc(n)}</span>`).join('') || '<small>—</small>'}</div></div>`;
-        new mapboxgl.Marker({ element: el }).setLngLat([v.lng, v.lat]).setPopup(new mapboxgl.Popup({ offset: 22, closeButton: false, maxWidth: '320px' }).setHTML(html)).addTo(m);
-    });
-    ['mousedown', 'touchstart', 'wheel', 'keydown'].forEach(t => $('map').addEventListener(t, () => { MV.last = Date.now(); }, { passive: true }));
-}
-function orbit() {
-    if (!$('mapv').classList.contains('on')) { MV.raf = 0; return; }
-    const idle = Date.now() - MV.last;
-    if (idle > 120000) return closeMap();
-    if (MV.map && idle > 15000 && !MV.map.isMoving()) MV.map.setBearing(MV.map.getBearing() + 0.06);
-    MV.raf = requestAnimationFrame(orbit);
-}
-async function openMap() {
-    $('mapv').classList.add('on'); $('map-t').textContent = `${B.d.station.zh} ${B.d.station.en}`; MV.last = Date.now();
-    if (!mbToken()) return mapMsg('需要 Mapbox access token：請按右上 ⚙ 輸入 (只存在這台裝置)。');
-    mapMsg('');
-    try { await loadGL(); } catch (e) { return mapMsg(e.message); }
-    if (!MV.map) initMap(); else MV.map.resize();
-    if (!MV.raf) MV.raf = requestAnimationFrame(orbit);
-}
-function closeMap() { $('mapv').classList.remove('on'); cancelAnimationFrame(MV.raf); MV.raf = 0; }
-$('b-map').onclick = openMap;
-$('map-x').onclick = closeMap;
-addEventListener('keydown', e => { if (e.key === 'Escape') closeMap(); });
+// 站牌位置地圖：獨立頁面 board-map.html
+$('b-map').onclick = () => { location.href = 'board-map.html?s=' + SID; };
 // 點頁碼手動換頁，輪播計時重新開始
 $('pg').onclick = e => { const i = e.target.closest('[data-i]'); if (!i) return; B.pg = +i.dataset.i; build(); rotate(); };
 $('b-set').onclick = () => { const c = cfg(); $('k-id').value = c.id; $('k-sec').value = c.secret; $('k-int').value = String(c.int); $('k-rot').value = String(c.rot); $('k-mb').value = c.mb || ''; $('set').classList.add('on'); };
 $('k-x').onclick = () => $('set').classList.remove('on');
-$('k-ok').onclick = () => { LS.set('board_tdx', { id: $('k-id').value.trim(), secret: $('k-sec').value.trim(), int: +$('k-int').value, rot: +$('k-rot').value, mb: $('k-mb').value.trim() }); LS.set('board_tok', null); $('set').classList.remove('on'); schedule(); rotate(); refresh(); };
+$('k-ok').onclick = () => { LS.set('board_tdx', { id: $('k-id').value.trim(), secret: $('k-sec').value.trim(), int: +$('k-int').value, rot: +$('k-rot').value, mb: $('k-mb').value.trim() }); LS.set('board_tok', null); $('set').classList.remove('on'); schedule(); rotate(); if (B.d) build(); refresh(); };
 $('k-clear').onclick = () => { LS.set('board_tdx', { int: cfg().int, rot: cfg().rot, mb: cfg().mb }); LS.set('board_tok', null); $('k-id').value = $('k-sec').value = ''; refresh(); };
 // ---------- 啟動 ----------
 Promise.all([fetch(`data/board-${SID}.json`, { cache: 'no-cache' }).then(r => r.json()),
