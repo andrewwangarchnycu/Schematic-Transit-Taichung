@@ -217,6 +217,21 @@
     .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: #26292d; color: #eee; box-shadow: 0 3px 14px rgba(0,0,0,.6); }
     .leaflet-popup-content a { color: #8ab4f8; }
     #btn-cctv.on { color: #ff375f; }
+    /* 我的位置 轉乘資訊 (手機為主) */
+    .xf-chips { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 8px; scrollbar-width: none; }
+    .xf-chips button { flex: none; border: 0; border-radius: 14px; padding: 5px 11px; font-size: 13px; color: #fff; background: var(--c); cursor: pointer; white-space: nowrap; }
+    .xf-card { border-radius: 14px; overflow: hidden; margin: 10px 0; background: var(--card); border: 1px solid var(--hair); }
+    .xf-card h3 { margin: 0; padding: 8px 12px; font-size: 15px; color: #fff; background: var(--c); display: flex; align-items: baseline; gap: 8px; }
+    .xf-card h3 small { font-size: 11px; opacity: .85; font-weight: 500; }
+    .xf-row { display: grid; grid-template-columns: 30px auto 1fr auto 30px; gap: 8px; align-items: center; padding: 8px 10px; border-top: 1px solid var(--hair); cursor: pointer; }
+    .xf-op { writing-mode: vertical-rl; font-size: 10px; font-weight: 800; border-radius: 4px; padding: 3px 1px; text-align: center; min-height: 34px; display: flex; align-items: center; justify-content: center; }
+    .xf-lm { min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.3; }
+    .xf-lm small { display: block; font-size: 11px; color: var(--muted); font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .xf-eta { text-align: right; font-size: 13px; line-height: 1.3; white-space: nowrap; }
+    .xf-eta .cmp { font-size: 11px; }
+    .xf-cd { min-width: 26px; padding: 0 2px; box-sizing: border-box; height: 26px; border: 2px solid #ff9f45; border-radius: 6px; display: grid; place-items: center; font-weight: 800; font-size: 14px; }
+    .xf-more { display: block; width: 100%; border: 0; border-top: 1px solid var(--hair); background: none; color: var(--btn-text); padding: 8px; font-size: 13px; cursor: pointer; }
+    .xf-mk { background: none; border: 0; } .xf-mk div { min-width: 22px; padding: 0 2px; box-sizing: border-box; height: 22px; border-radius: 6px; border: 2px solid #ff9f45; background: #1c1c1e; color: #fff; font: 800 12px/18px sans-serif; text-align: center; }
     .wx-box { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; clear: both; }
     .wx-card { background: var(--glass); color: var(--text); backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6); border: 1px solid var(--glass-edge); box-shadow: 0 4px 16px rgba(0,0,0,.25); border-radius: 12px; padding: 5px 9px; font-size: 14px; line-height: 1.2; cursor: pointer; display: flex; align-items: center; gap: 5px; white-space: nowrap; user-select: none; }
     .wx-card .wx-ic { font-size: 17px; } .wx-card .wx-t { font-weight: 600; font-size: 15px; }
@@ -597,7 +612,7 @@
     .an-t { color: #fff; font-size: 12px; font-weight: 700; border-radius: 6px; padding: 2px 6px; white-space: nowrap; }
     .an-m { min-width: 0; font-size: 14px; }
     .hdr-tools { display: inline-flex; gap: 2px; align-items: center; }   /* 路線圖 · 外觀 (太陽／月亮) · 圖層 */
-    #btn-base, #btn-theme, #btn-map, #btn-anom, #btn-cctv { background: none; border: 0; font-size: 18px; cursor: pointer; padding: 2px 4px; line-height: 1; color: var(--text); display: inline-flex; text-decoration: none; }
+    #btn-base, #btn-theme, #btn-map, #btn-anom, #btn-cctv, #btn-xfer { background: none; border: 0; font-size: 18px; cursor: pointer; padding: 2px 4px; line-height: 1; color: var(--text); display: inline-flex; text-decoration: none; }
     @media (max-width: 760px) {
         #app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 36vh 1fr; }
         .qwrap { min-width: 0; flex-basis: 100%; order: 5; }
@@ -646,7 +661,7 @@
         <span class="qwrap kb"><input type="search" id="q" placeholder="輸入路線，例：300、綠線" autocomplete="off" inputmode="numeric"><button id="q-kb" type="button" title="切換鍵盤">ABC 中</button></span>
         <select id="date" title="時刻表日期"></select>
         <span id="api" title="點擊查看 API 用量">--</span>
-        <span class="hdr-tools"><button id="btn-anom" type="button" title="今日發車異常 (早發／誤點／脫班／漏班)" onclick="openAnom()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></button><button id="btn-cctv" type="button" title="監視器 (點擊進入監視器模式；路線／多選／規劃時標出沿線)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8.2 15 4.5l2.2 7L4.7 15.2Z"/><path d="m17.2 7.6 3.6-1.1 1 3.4-3.6 1.1"/><path d="m8.2 14.2 1 4H4"/><path d="M4 15.8v5"/></svg></button><a id="btn-map" href="taichung.html" title="捷運風格路線圖"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18.5 9 12.5h6l6-6"/><path d="M15 12.5V21" opacity=".55"/><circle cx="9" cy="12.5" r="2.1"/><circle cx="15" cy="12.5" r="2.1"/><circle cx="20.5" cy="6.5" r="1.5"/><circle cx="3.5" cy="18" r="1.5"/></svg></a><button id="btn-theme" type="button" title="外觀：深色 / 淺色 Liquid Glass"></button><button id="btn-base" type="button" title="地圖圖層 (OSM / OSM 大眾運輸 / Mapbox / 內政部)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/><path d="m2 17.5 10 5 10-5" opacity=".55"/></svg></button></span>
+        <span class="hdr-tools"><button id="btn-anom" type="button" title="今日發車異常 (早發／誤點／脫班／漏班)" onclick="openAnom()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></button><button id="btn-xfer" type="button" title="我的位置 轉乘資訊 (以目前位置為中心，500 m 內站牌往各方向的公車)" onclick="openXfer()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.4"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/><path d="m15.5 4.8 2.1-2.1M8.5 19.2l-2.1 2.1M19.2 15.5l2.1 2.1M4.8 8.5 2.7 6.4" opacity=".55"/></svg></button><button id="btn-cctv" type="button" title="監視器 (點擊進入監視器模式；路線／多選／規劃時標出沿線)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8.2 15 4.5l2.2 7L4.7 15.2Z"/><path d="m17.2 7.6 3.6-1.1 1 3.4-3.6 1.1"/><path d="m8.2 14.2 1 4H4"/><path d="M4 15.8v5"/></svg></button><a id="btn-map" href="taichung.html" title="捷運風格路線圖"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18.5 9 12.5h6l6-6"/><path d="M15 12.5V21" opacity=".55"/><circle cx="9" cy="12.5" r="2.1"/><circle cx="15" cy="12.5" r="2.1"/><circle cx="20.5" cy="6.5" r="1.5"/><circle cx="3.5" cy="18" r="1.5"/></svg></a><button id="btn-theme" type="button" title="外觀：深色 / 淺色 Liquid Glass"></button><button id="btn-base" type="button" title="地圖圖層 (OSM / OSM 大眾運輸 / Mapbox / 內政部)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/><path d="m2 17.5 10 5 10-5" opacity=".55"/></svg></button></span>
     </header>
     <div id="panel"><div class="hint">載入站牌資料中…</div></div>
     <div id="grip" title="拖曳調整面板高度"><span></span></div>
@@ -2540,6 +2555,8 @@ function rerender() {
     else if (view.type === 'stlist') { const k = panel.scrollTop; listStations(view.list, view.head, view.place, false); panel.scrollTop = k; }
     else if (view.type === 'grp') renderGroup();
     else if (view.type === 'anom') renderAnom();
+    else if (view.type === 'cctv') renderCctv();
+    else if (view.type === 'xfer') renderXfer();
     else renderMrt();
 }
 
@@ -7177,6 +7194,107 @@ function drawPlan(fit) {
     setArrows(sets);
     CCTV.route = p ? sets.flatMap(x => x.lines) : null; cctvSync();
     if (fit && pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.15), { maxZoom: 16 });
+}
+// ---------- 我的位置 轉乘資訊 (手機為主；邏輯同轉乘看板 board-taichung.html) ----------
+//   以目前位置 (定位失敗用地圖中心) 為中心，XF_R 公尺內的站牌依距離編 A、B、C… (同站名不同方向不同代碼)
+//   方向與景點：data/transfer-dirs.json (tools/mk_board_taichung.js 產生)；離中心 1 km 內的景點不算 (已在附近)
+//   即時：周邊站牌 1 次 API；早到／遲到：載入時刻表後與表定比較 (同站點頁)
+const XF = { defs: null, p: null, ctr: null, src: '', boards: [], dirs: [], open: new Set(), busy: false };
+const XF_R = 500, XF_SHOW = 6;
+const xfDefs = () => XF.p || (XF.p = fetch('data/transfer-dirs.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null).then(j => (XF.defs = j)));
+function xfLocate() {
+    return new Promise(res => {
+        if (Loc.pos && Date.now() - Loc.pos.at < 120000) return res({ lat: Loc.pos.lat, lng: Loc.pos.lng, src: '我的位置' });
+        const fb = () => { const c = map.getCenter(); res({ lat: c.lat, lng: c.lng, src: '地圖中心' }); };
+        if (!navigator.geolocation) return fb();
+        navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude, src: '我的位置' }), fb, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
+    });
+}
+function xfBuild(ctr) {
+    const D = XF.defs, bm = new Map();
+    STOPS.forEach(s => { if (mDist(s, ctr) > XF_R) return; const k = s.name + '\u0000' + s.sid; if (!bm.has(k)) bm.set(k, { name: s.name, sid: s.sid, lat: s.lat, lng: s.lng, idx: [] }); bm.get(k).idx.push(s.i); });
+    const boards = [...bm.values()].sort((a, b) => mDist(a, ctr) - mDist(b, ctr)), LT = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    boards.forEach((b, i) => { b.code = i < LT.length ? LT[i] : LT[Math.floor(i / LT.length) - 1] + LT[i % LT.length]; b.d = Math.round(mDist(b, ctr)); });   // 用完 24 個字母後 AA、AB…
+    const codeOf = new Map(); boards.forEach(b => b.idx.forEach(i => codeOf.set(i, b)));
+    const lmOK = new Map(Object.entries(D.landmarks).filter(([, v]) => mDist({ lat: v.at[0], lng: v.at[1] }, ctr) > 1000));
+    const dirs = D.dirs.map(d => ({ ...d, rows: [] }));
+    ROUTES.forEach(R => {
+        if (retired(R.route)) return;
+        const pos = R.seq.findIndex(si => codeOf.has(si)); if (pos < 0) return;
+        const after = R.seq.slice(pos + 1);
+        dirs.forEach(d => {
+            if (d.only3xx && !/^3\d\d/.test(R.sub)) return;
+            const hit = d.lms.filter(k => { const m = lmOK.get(k); return m && after.some(si => mDist(STOPS[si], { lat: m.at[0], lng: m.at[1] }) <= m.r); });
+            if (hit.length) d.rows.push({ R, pos, si: R.seq[pos], b: codeOf.get(R.seq[pos]), lms: hit });
+        });
+    });
+    XF.boards = boards; XF.dirs = dirs.filter(d => d.rows.length);
+}
+async function openXfer() {
+    view = { type: 'xfer' };
+    MrtTrain.clear(); layerVeh.clearLayers(); vehDrawn = ''; clearBikes(); open.clear(); layerSel.clearLayers(); layerAll.clearLayers(); setArrows([]);
+    panel.innerHTML = '<h2>📍 轉乘資訊</h2><div class="hint">定位中…</div>';
+    const [ctr] = await Promise.all([xfLocate(), xfDefs()]);
+    if (!view || view.type !== 'xfer') return;
+    if (!XF.defs) { panel.innerHTML = '<h2>📍 轉乘資訊</h2><div class="hint">方向資料讀取失敗 (data/transfer-dirs.json)</div>'; return; }
+    XF.ctr = ctr; XF.src = ctr.src; XF.open.clear();
+    xfBuild(ctr);
+    xfMap(true);
+    renderXfer();
+    xfEta(false);
+}
+function xfMap(fit) {
+    layerSel.clearLayers();
+    const c = [XF.ctr.lat, XF.ctr.lng];
+    L.circle(c, { radius: XF_R, color: '#0a84ff', weight: 1.5, fillOpacity: .06, interactive: false }).addTo(layerSel);
+    L.circleMarker(c, { radius: 6, color: '#fff', weight: 2, fillColor: '#0a84ff', fillOpacity: 1 }).addTo(layerSel);
+    XF.boards.forEach(b => L.marker([b.lat, b.lng], { icon: L.divIcon({ className: 'xf-mk', html: `<div>${b.code}</div>`, iconSize: [22, 22], iconAnchor: [11, 11] }) })
+        .bindTooltip(`${b.code} ${esc(b.name)} · ${b.d} m`).addTo(layerSel));
+    if (fit) map.fitBounds(L.latLng(c).toBounds(XF_R * 2.4));
+}
+const xfUids = () => [...new Set(XF.dirs.flatMap(d => d.rows.map(r => STOPS[r.si].uid)))];
+function xfEta(force) {
+    const u = xfUids(); if (!u.length) return Promise.resolve();
+    return loadEta('xfer', 'EstimatedTimeOfArrival/City/Taichung', { '$filter': u.map(x => `StopUID eq '${x}'`).join(' or ') }, '轉乘資訊 即時', force).then(() => { if (view && view.type === 'xfer') renderXfer(); }).catch(() => {});
+}
+function xfOpTag(sub) {
+    const D = XF.defs, ids = (D.subs && D.subs[sub]) || [], os = ids.map(id => D.ops[id]).filter(Boolean);
+    if (!os.length) return '<div class="xf-op" style="background:#5f6368;color:#fff">公車</div>';
+    if (os.length === 1) return `<div class="xf-op" style="background:${os[0].c};color:${os[0].fg}" title="${esc(os[0].zh)}">${esc(os[0].s)}</div>`;
+    const st = os.map((o, i) => `${o.c} ${i / os.length * 100}% ${(i + 1) / os.length * 100}%`).join(',');
+    return `<div class="xf-op" style="background:linear-gradient(180deg,${st});color:#fff" title="${esc(os.map(o => o.zh).join('／'))}">聯營</div>`;
+}
+function renderXfer() {
+    if (!view || view.type !== 'xfer' || !XF.defs) return;
+    const eta = etaCache.get('xfer'), D = XF.defs, keep = panel.scrollTop;
+    const rowEta = r => eta && eta.rows.filter(x => x.uid === STOPS[r.si].uid && x.sub === r.R.sub && x.dir === r.R.dir).sort((a, b) => etaSortKey(a) - etaSortKey(b))[0];
+    // 時刻表只載入畫面上顯示中的路線 (全部載入會用掉數百次 API)
+    const shownRows = d => { const rows = d.rows.map(r => ({ ...r, e: rowEta(r) })).sort((a, b) => etaSortKey(a.e) - etaSortKey(b.e) || a.R.sub.localeCompare(b.R.sub, 'zh-Hant', { numeric: true })); return XF.open.has(d.id) ? rows : rows.slice(0, XF_SHOW); };
+    const routes = [...new Set(XF.dirs.flatMap(d => shownRows(d).map(r => r.R.route)))], need = routes.filter(rt => !dayLoaded(rt));
+    const cards = XF.dirs.map(d => {
+        const rows = d.rows.map(r => ({ ...r, e: rowEta(r) })).sort((a, b) => etaSortKey(a.e) - etaSortKey(b.e) || a.R.sub.localeCompare(b.R.sub, 'zh-Hant', { numeric: true }));
+        const all = XF.open.has(d.id), list = all ? rows : rows.slice(0, XF_SHOW);
+        return `<div class="xf-card" id="xf-${d.id}" style="--c:${d.color}"><h3>${esc(d.zh)}<small>${esc(d.en)}</small></h3>
+            ${list.map(r => `<div class="xf-row" data-ri="${r.R.i}" data-pos="${r.pos}">${xfOpTag(r.R.sub)}${badge(r.R.sub)}
+                <div class="xf-lm">${r.lms.map(k => esc(D.landmarks[k].zh)).join('・')}<small>往 ${esc(STOPS[r.R.seq[r.R.seq.length - 1]].name)} · ${esc(r.b.name)}</small></div>
+                <div class="xf-eta">${r.e ? etaHtml(r.e) + cmpHtml(compareEta(r.R, STOPS[r.si].name, r.e)) : '<span class="muted">—</span>'}</div><div class="xf-cd">${r.b.code}</div></div>`).join('')}
+            ${rows.length > XF_SHOW ? `<button class="xf-more" data-d="${d.id}">${all ? '收合' : `顯示全部 ${rows.length} 班路線`}</button>` : ''}</div>`;
+    }).join('');
+    panel.innerHTML = `<h2>📍 轉乘資訊 <small class="muted">${XF.src} ${XF_R} m 內</small></h2>
+        <div class="muted small">${XF.boards.length} 個乘車處 · ${XF.dirs.length} 個方向 · ${eta ? `即時 ${new Date(eta.at).toLocaleTimeString('zh-TW', { hour12: false })}` : loading.has('e:xfer') ? '即時載入中…' : '尚無即時資料'}</div>
+        <div class="row" style="margin:6px 0"><button class="btn" id="xf-eta">更新即時 (1 次 API)</button><button class="btn" id="xf-re">重新定位</button>
+        ${need.length ? `<button class="btn" id="xf-tt">載入顯示中路線的時刻表比對早晚 (${need.length} 條，約 ${need.length * 2} 次 API)</button>` : ''}</div>
+        ${XF.dirs.length ? `<div class="xf-chips">${XF.dirs.map(d => `<button style="--c:${d.color}" data-go="${d.id}">${esc(d.zh)}</button>`).join('')}</div>` : ''}
+        ${cards || '<div class="hint">附近沒有往主要景點方向的公車。可以移動地圖後按「重新定位」(定位失敗時以地圖中心為準)。</div>'}
+        <div class="hint">右側代碼＝乘車處 (地圖上同字母)；依到站先後排列。業者顏色：聯營路線列出各家。</div>`;
+    panel.scrollTop = keep;
+    $('xf-eta').onclick = () => xfEta(true);
+    $('xf-re').onclick = () => { Loc.pos = Loc.pos && Date.now() - Loc.pos.at < 5000 ? Loc.pos : null; openXfer(); };
+    if ($('xf-tt')) $('xf-tt').onclick = () => { need.forEach(rt => loadDay(rt).catch(() => {})); renderXfer(); };
+    panel.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const e = $('xf-' + b.dataset.go); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    panel.querySelectorAll('.xf-more').forEach(b => b.onclick = () => { XF.open.has(b.dataset.d) ? XF.open.delete(b.dataset.d) : XF.open.add(b.dataset.d); renderXfer(); });
+    panel.querySelectorAll('.xf-row').forEach(e => e.onclick = ev => { const r = ROUTES[+e.dataset.ri]; if (ev.target.closest('.badge')) { openRoute(r.sub, r.dir, STOPS[r.seq[+e.dataset.pos]].name); return; }
+        const s = STOPS[r.seq[+e.dataset.pos]]; map.setView([s.lat, s.lng], Math.max(map.getZoom(), 17)); });
 }
 // 監視器 (市區路口＋國道＋省道／快速道路，data/cctv.json 由 tools/mk_cctv.js 產生)
 //   沒有選路線／規劃時按按鈕：進入監視器模式 (純地圖＋監視器、電視牆、前方監視器)
