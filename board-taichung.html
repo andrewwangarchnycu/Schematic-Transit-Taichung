@@ -125,6 +125,7 @@ footer .src { text-align: right; line-height: 1.22; flex: none; width: 840px; ov
   <label>Client Id</label><input id="k-id" autocomplete="off">
   <label>Client Secret</label><input id="k-sec" type="password" autocomplete="off">
   <label>方向輪播 (每頁 2 個方向)</label><select id="k-rot"><option value="10">每 10 秒</option><option value="15">每 15 秒</option><option value="20">每 20 秒</option><option value="30">每 30 秒</option><option value="45">每 45 秒</option><option value="60">每 60 秒</option><option value="0">暫停 (不輪播，全螢幕不自動收合)</option></select>
+  <label>語言輪播</label><select id="k-lang"><option value="4">每 4 秒</option><option value="6">每 6 秒</option><option value="8">每 8 秒</option><option value="10">每 10 秒</option><option value="15">每 15 秒</option><option value="20">每 20 秒</option><option value="30">每 30 秒</option><option value="0">暫停 (停在目前語言)</option></select>
   <label>更新頻率</label><select id="k-int"><option value="60">每 1 分鐘</option><option value="120">每 2 分鐘</option><option value="180">每 3 分鐘</option><option value="300">每 5 分鐘</option></select>
   <label>Mapbox access token (乘車處地圖用，可留空)</label><input id="k-mb" type="password" autocomplete="off" placeholder="pk.…">
   <div class="hint">留空時沿用查詢網頁 (同網域) 設定過的 Mapbox token。建議在 Mapbox 帳號限制可用網址。</div>
@@ -146,7 +147,7 @@ const LS = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch 
 const B = { d: null, eta: new Map(), coach: [], at: 0, err: '', li: 0, timer: null, tok: null };
 // 標題「轉乘資訊」多國語言 (接在英文標題右邊，跟著語言輪播)
 const XFER_T = { ja: '乗り換え案内', ko: '환승 안내', th: 'ข้อมูลการเปลี่ยนรถ', id: 'Informasi Transit', ms: 'Info Pertukaran', vi: 'Thông tin chuyển xe' };
-const cfg = () => Object.assign({ id: '', secret: '', int: 120, rot: 20 }, LS.get('board_tdx') || {});
+const cfg = () => Object.assign({ id: '', secret: '', int: 120, rot: 20, lang: 8 }, LS.get('board_tdx') || {});
 const paused = () => cfg().rot === 0;   // 暫停輪播：不換頁，點開的全螢幕方向也不會 90 秒後自動收合
 const keyOf = () => { const c = cfg(); if (c.id && c.secret) return c; const w = window.TDX_LOCAL_KEY; return w && w.id ? { id: w.id, secret: w.secret, int: c.int } : null; };
 // 路線號碼牌顏色：資料有指定 (臺灣大道 300–310 藍、其他 3XX 淺藍)，否則依方向色調由號碼雜湊
@@ -620,22 +621,23 @@ function foot() {
 }
 // 方向輪播 (全螢幕單一方向時暫停)
 function rotate() { clearInterval(B.rotT); if (paused()) { clearTimeout(B.fullT); return; } B.rotT = setInterval(() => { if (B.full || document.hidden) return; B.pg = (B.pg + 1) % PAGES.length; build(); }, cfg().rot * 1000); }
+function langRot() { clearInterval(B.langT); const s = cfg().lang; if (s > 0) B.langT = setInterval(() => B.d && langTick(true), s * 1000); }   // 0 = 暫停
 function schedule() { clearInterval(B.timer); B.timer = setInterval(() => { if (!document.hidden) refresh(); }, (cfg().int || 120) * 1000); }
 // ---------- 設定 ----------
 // 站牌位置地圖：獨立頁面 board-map.html
 $('b-map').onclick = () => { location.href = 'board-map.html?s=' + SID; };
 // 點頁碼手動換頁，輪播計時重新開始
 $('pg').onclick = e => { const i = e.target.closest('[data-i]'); if (!i) return; B.pg = +i.dataset.i; build(); rotate(); };
-$('b-set').onclick = () => { const c = cfg(); $('k-id').value = c.id; $('k-sec').value = c.secret; $('k-int').value = String(c.int); $('k-rot').value = String(c.rot); $('k-mb').value = c.mb || ''; $('set').classList.add('on'); };
+$('b-set').onclick = () => { const c = cfg(); $('k-id').value = c.id; $('k-sec').value = c.secret; $('k-int').value = String(c.int); $('k-rot').value = String(c.rot); $('k-lang').value = String(c.lang); $('k-mb').value = c.mb || ''; $('set').classList.add('on'); };
 $('k-x').onclick = () => $('set').classList.remove('on');
-$('k-ok').onclick = () => { LS.set('board_tdx', { id: $('k-id').value.trim(), secret: $('k-sec').value.trim(), int: +$('k-int').value, rot: +$('k-rot').value, mb: $('k-mb').value.trim() }); LS.set('board_tok', null); $('set').classList.remove('on'); schedule(); rotate(); if (B.d) build(); refresh(); };
-$('k-clear').onclick = () => { LS.set('board_tdx', { int: cfg().int, rot: cfg().rot, mb: cfg().mb }); LS.set('board_tok', null); $('k-id').value = $('k-sec').value = ''; refresh(); };
+$('k-ok').onclick = () => { LS.set('board_tdx', { id: $('k-id').value.trim(), secret: $('k-sec').value.trim(), int: +$('k-int').value, rot: +$('k-rot').value, lang: +$('k-lang').value, mb: $('k-mb').value.trim() }); LS.set('board_tok', null); $('set').classList.remove('on'); schedule(); rotate(); langRot(); if (B.d) build(); refresh(); };
+$('k-clear').onclick = () => { LS.set('board_tdx', { int: cfg().int, rot: cfg().rot, lang: cfg().lang, mb: cfg().mb }); LS.set('board_tok', null); $('k-id').value = $('k-sec').value = ''; refresh(); };
 // ---------- 啟動 ----------
 Promise.all([fetch(`data/board-${SID}.json`, { cache: 'no-cache' }).then(r => r.json()),
     fetch(`data/board-${SID}-times.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null)]).then(([d, tt]) => {
     B.d = d; B.tt = tt; build(); tick(); foot();
     setInterval(tick, 1000);
-    setInterval(() => langTick(true), 8000);   // 每種語言 8 秒
+    langRot();   // 語言輪播 (設定，預設 8 秒)
     setInterval(render, 15000);   // 倒數、即將進站狀態與排序
     addEventListener('resize', () => setTimeout(render, 50));
     refresh(); schedule(); rotate();
