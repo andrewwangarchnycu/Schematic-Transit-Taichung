@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#0a0a0b">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>轉乘資訊</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Noto+Sans+JP:wght@500;700&family=Noto+Sans+KR:wght@500;700&family=Noto+Sans+Thai:wght@500;700&family=Roboto+Condensed:wght@600;700&display=swap" rel="stylesheet">
@@ -17,7 +18,21 @@ html, body { margin: 0; background: var(--bg); color: var(--fg); }
 body { font-family: "Noto Sans TC", "Noto Sans JP", "Noto Sans KR", "Noto Sans Thai", "Microsoft JhengHei", sans-serif; max-width: 640px; margin: 0 auto; min-height: 100vh; padding-bottom: env(safe-area-inset-bottom); }
 button { font-family: inherit; }
 /* 頁首 */
-header { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: calc(8px + env(safe-area-inset-top)) 12px 0; }
+/* 頁首固定在上方、半透明模糊 (內容從底下捲過)；往下捲時平順縮成精簡列 (.mini)，往上捲回頂端再展開 */
+header { position: fixed; top: 0; left: 0; right: 0; max-width: 640px; margin: 0 auto; z-index: 5; padding: calc(8px + env(safe-area-inset-top)) 12px 0;
+  background: linear-gradient(rgba(10,10,11,.92), rgba(10,10,11,.78)); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); transition: padding .28s ease; }
+header, header * { transition-timing-function: cubic-bezier(.2,.7,.2,1); }
+.ttl b, .clock, .clock small, .ib { transition: font-size .28s, height .28s, min-width .28s, border-radius .28s; }
+.ttl small { transition: max-height .28s, opacity .2s, margin .28s; max-height: 18px; }
+.tabs, .tabs button { transition: padding .28s, font-size .28s; }
+header.mini { padding-top: calc(4px + env(safe-area-inset-top)); }
+header.mini .ttl b { font-size: 15px; }
+header.mini .ttl small { max-height: 0; opacity: 0; }
+header.mini .clock { font-size: 18px; } header.mini .clock small { font-size: 12px; }
+header.mini .ib { height: 28px; min-width: 28px; font-size: 13px; border-radius: 8px; }
+header.mini .tabs { padding: 5px 12px 6px; }
+header.mini .tabs button { padding: 3px 10px; font-size: 12.5px; }
+#top { height: var(--hh, 112px); }
 .hd { display: flex; align-items: center; gap: 8px; }
 .ttl { flex: 1; min-width: 0; cursor: pointer; }
 .ttl b { display: block; font-size: 18px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -28,7 +43,7 @@ header { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: c
 .ib { background: #1c1c1f; color: #ccc; border: 1px solid #333; border-radius: 10px; height: 36px; min-width: 36px; font-size: 16px; padding: 0 8px; cursor: pointer; }
 select.ib { font-size: 13px; appearance: none; -webkit-appearance: none; text-align: center; padding: 0 6px; }
 /* 方向分頁 */
-.tabs { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 8px; scrollbar-width: none; scroll-snap-type: x proximity; }
+.tabs { display: flex; gap: 6px; overflow-x: auto; margin: 0 -12px; padding: 10px 12px 8px; scroll-padding: 0 12px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 12px), transparent); mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 12px), transparent); scrollbar-width: none; scroll-snap-type: x proximity; }
 .tabs::-webkit-scrollbar { display: none; }
 .tabs button { flex: none; scroll-snap-align: center; border: 2px solid var(--tc); background: transparent; color: #ddd; border-radius: 999px; padding: 5px 12px; font-size: 13.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .tabs button.on { background: var(--tc); color: #fff; }
@@ -125,6 +140,7 @@ footer .nws li { margin: 4px 0; color: #d4d4d8; }
   </div>
   <nav class="tabs" id="tabs"></nav>
 </header>
+<div id="top"></div>
 <div class="bar" id="bar"></div>
 <div class="dh" id="dh"></div>
 <div class="lst" id="lst"></div>
@@ -297,10 +313,16 @@ $('set').onclick = e => { if (e.target.id === 'set') $('set').classList.remove('
 // 只改金鑰與更新頻率，大螢幕看板的其他設定 (輪播、地圖 token) 保留
 $('k-ok').onclick = () => { LS.set('board_tdx', Object.assign(LS.get('board_tdx') || {}, { id: $('k-id').value.trim(), secret: $('k-sec').value.trim(), int: +$('k-int').value })); LS.set('board_tok', null); $('set').classList.remove('on'); schedule(); M.lastRef = Date.now(); refresh(); };
 $('k-clear').onclick = () => { LS.set('board_tdx', Object.assign(LS.get('board_tdx') || {}, { id: '', secret: '' })); LS.set('board_tok', null); $('k-id').value = $('k-sec').value = ''; B.at = 0; B.eta = new Map(); B.coach = []; render(); foot(); };
+// 頁首：固定在上方，內容區先留出展開時的高度；捲動超過 24px 縮小、回到 8px 內展開 (中間留緩衝避免來回跳)
+function headH() { const h = document.querySelector('header'); if (!h.classList.contains('mini')) document.body.style.setProperty('--hh', h.offsetHeight + 'px'); }
+let scQ = false;
+addEventListener('scroll', () => { if (scQ) return; scQ = true; requestAnimationFrame(() => { scQ = false; const h = document.querySelector('header'), y = scrollY;
+    if (y > 24 && !h.classList.contains('mini')) h.classList.add('mini'); else if (y < 8 && h.classList.contains('mini')) h.classList.remove('mini'); }); }, { passive: true });
+addEventListener('resize', headH);
 // ---------- 啟動 ----------
 Promise.all([fetch(`data/board-${SID}.json`, { cache: 'no-cache' }).then(r => r.json()),
     fetch(`data/board-${SID}-times.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null)]).then(([d, tt]) => {
-    B.d = d; B.tt = tt; build(); tick(); foot();
+    B.d = d; B.tt = tt; build(); tick(); foot(); headH(); document.fonts && document.fonts.ready.then(headH);
     setInterval(tick, 1000);
     setInterval(() => { if (!document.hidden) render(); }, 15000);   // 倒數、即將進站狀態與排序
     M.lastRef = Date.now(); refresh(); schedule();
