@@ -7225,7 +7225,8 @@ function xfBuild(ctr) {
         dirs.forEach(d => {
             if (d.only3xx && !/^3\d\d/.test(R.sub)) return;
             const hit = d.lms.filter(k => { const m = lmOK.get(k); return m && after.some(si => mDist(STOPS[si], { lat: m.at[0], lng: m.at[1] }) <= m.r); });
-            if (hit.length) d.rows.push({ R, pos, si: R.seq[pos], b: codeOf.get(R.seq[pos]), lms: hit });
+            // req：至少經過其中一個才列入 (其他景點只當停站標示)
+            if (hit.length && (!d.req || hit.some(k => d.req.includes(k)))) d.rows.push({ R, pos, si: R.seq[pos], b: codeOf.get(R.seq[pos]), lms: hit });
         });
     });
     XF.boards = boards; XF.dirs = dirs.filter(d => d.rows.length);
